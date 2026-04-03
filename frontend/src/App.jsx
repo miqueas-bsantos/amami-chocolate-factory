@@ -1,0 +1,520 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
+
+import { addCartItem, fetchProduct, submitOrder } from "./api";
+import FeaturedProduct from "./components/FeaturedProduct";
+import Header from "./components/Header";
+import HeroSection from "./components/HeroSection";
+import ProductCard from "./components/ProductCard";
+import PromotionBanner from "./components/PromotionBanner";
+import { CartProvider, useCart } from "./hooks/useCart";
+import { useHomepage } from "./hooks/useHomepage";
+
+
+function CartPreview() {
+  const { items, subtotalLabel } = useCart();
+
+  if (!items.length) {
+    return (
+      <aside className="cart-preview">
+        <p className="eyebrow">Cart</p>
+        <h3>Your box is still empty</h3>
+        <p>Add cakes or pastries from the homepage to keep building your order.</p>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className="cart-preview">
+      <p className="eyebrow">Cart</p>
+      <h3>Ready to checkout</h3>
+      <ul>
+        {items.slice(0, 3).map((item) => (
+          <li key={item.productId}>
+            <span>{item.name}</span>
+            <strong>
+              {item.quantity} x {item.priceLabel}
+            </strong>
+          </li>
+        ))}
+      </ul>
+      <div className="cart-preview__summary">
+        <span>Subtotal</span>
+        <strong>{subtotalLabel}</strong>
+      </div>
+      <Link className="button button--solid cart-preview__cta" to="/checkout">
+        Continue to checkout
+      </Link>
+    </aside>
+  );
+}
+
+
+function useTimedNotice(notice, clearNotice) {
+  useEffect(() => {
+    if (!notice) {
+      return undefined;
+    }
+
+    const timeout = window.setTimeout(() => clearNotice(""), 2600);
+    return () => window.clearTimeout(timeout);
+  }, [notice, clearNotice]);
+}
+
+
+function HomePage() {
+  const navigate = useNavigate();
+  const { addItem, itemCount } = useCart();
+  const {
+    hero,
+    featuredProduct,
+    promotions,
+    sections,
+    hasMore,
+    isLoading,
+    isLoadingMore,
+    error,
+    loadMore,
+  } = useHomepage();
+  const [notice, setNotice] = useState("");
+  const sentinelRef = useRef(null);
+
+  useEffect(() => {
+    if (!hasMore || !sentinelRef.current) {
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadMore();
+        }
+      },
+      { rootMargin: "180px" }
+    );
+
+    observer.observe(sentinelRef.current);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore, sections.length]);
+
+  useTimedNotice(notice, setNotice);
+
+  async function handleAddToCart(product) {
+    try {
+      const response = await addCartItem(product.id, 1);
+      addItem(product, response.quantity);
+      setNotice(response.message);
+    } catch (addError) {
+      setNotice(addError.message);
+    }
+  }
+
+  function handleViewDetails(slug) {
+    navigate(`/products/${slug}`);
+  }
+
+  const hasInitialContent = hero && featuredProduct;
+
+  return (
+    <div className="page-shell">
+      <Header cartCount={itemCount} />
+      {notice ? <div className="toast-notice">{notice}</div> : null}
+
+      {isLoading && !hasInitialContent ? <p className="status-panel">Loading the bakery floor...</p> : null}
+      {error && !hasInitialContent ? <p className="status-panel">{error}</p> : null}
+
+      {hasInitialContent ? (
+        <main className="homepage">
+          <HeroSection hero={hero} />
+
+          <section className="collections-intro" id="collections">
+            <div>
+              <p className="eyebrow">Curated Collections</p>
+              <h2>Scroll through celebration cakes, macarons, and plated dessert edits.</h2>
+            </div>
+            <a className="button button--ghost" href="#shop">
+              Jump to products
+            </a>
+          </section>
+
+          <div className="promotion-strip">
+            {promotions.map((promotion) => (
+              <PromotionBanner
+                key={promotion.id}
+                onViewDetails={handleViewDetails}
+                promotion={promotion}
+              />
+            ))}
+          </div>
+
+          <FeaturedProduct
+            onAddToCart={handleAddToCart}
+            onViewDetails={handleViewDetails}
+            product={featuredProduct}
+          />
+
+          <section className="product-sections" id="shop">
+            {sections.map((section, sectionIndex) => (
+              <section className="product-section" id={section.id} key={section.id}>
+                <div className="section-header">
+                  <div>
+                    <p className="eyebrow">Section {sectionIndex + 1}</p>
+                    <h2>{section.title}</h2>
+                    <p>{section.description}</p>
+                  </div>
+                  <button className="button button--ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+                    Back to top
+                  </button>
+                </div>
+
+                <div className="product-grid">
+                  {section.products.map((product, productIndex) => (
+                    <ProductCard
+                      key={product.id}
+                      emphasis={productIndex % 5 === 0 ? "hero" : productIndex % 3 === 0 ? "wide" : "standard"}
+                      onAddToCart={handleAddToCart}
+                      onViewDetails={handleViewDetails}
+                      product={product}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
+
+            {hasMore ? <div className="scroll-sentinel" ref={sentinelRef} /> : null}
+            {isLoadingMore ? <p className="status-inline">Loading more pastries...</p> : null}
+            {!hasMore && sections.length ? <p className="status-inline">You have reached the end of today&apos;s menu.</p> : null}
+          </section>
+
+          <CartPreview />
+        </main>
+      ) : null}
+    </div>
+  );
+}
+
+
+function ProductDetailPage() {
+  const navigate = useNavigate();
+  const { slug } = useParams();
+  const { addItem, itemCount } = useCart();
+  const [product, setProduct] = useState(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadProduct() {
+      try {
+        const payload = await fetchProduct(slug);
+        if (active) {
+          setProduct(payload);
+          setError("");
+        }
+      } catch (loadError) {
+        if (active) {
+          setError(loadError.message);
+        }
+      }
+    }
+
+    loadProduct();
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  useTimedNotice(notice, setNotice);
+
+  const priceLabel = useMemo(() => product?.price_label ?? "", [product]);
+
+  async function handleAddToCart() {
+    if (!product) {
+      return;
+    }
+
+    try {
+      const response = await addCartItem(product.id, 1);
+      addItem(product, response.quantity);
+      setNotice(response.message);
+    } catch (addError) {
+      setNotice(addError.message);
+    }
+  }
+
+  return (
+    <div className="page-shell">
+      <Header cartCount={itemCount} />
+      {notice ? <div className="toast-notice">{notice}</div> : null}
+
+      <main className="detail-page">
+        <button className="button button--ghost" onClick={() => navigate("/")}>
+          Back to homepage
+        </button>
+
+        {error ? <p className="status-panel">{error}</p> : null}
+        {!product && !error ? <p className="status-panel">Preparing the product detail...</p> : null}
+
+        {product ? (
+          <section className="detail-layout">
+            <div
+              className="detail-visual"
+              style={{
+                background: `linear-gradient(135deg, ${product.accent_from}, ${product.accent_to})`,
+              }}
+            >
+              <img alt={product.name} src={product.image_url} />
+            </div>
+
+            <div className="detail-copy">
+              <p className="eyebrow">{product.collection}</p>
+              <h1>{product.name}</h1>
+              <p className="detail-tagline">{product.tagline}</p>
+              <p>{product.description}</p>
+
+              <div className="detail-meta">
+                <strong>{priceLabel}</strong>
+                <span>{product.inventory_count} available for local fulfillment</span>
+              </div>
+
+              <div className="hero-actions">
+                <button className="button button--solid" onClick={handleAddToCart}>
+                  Order Now
+                </button>
+                <button className="button button--ghost" onClick={() => navigate("/checkout")}>
+                  Go to checkout
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        <CartPreview />
+      </main>
+    </div>
+  );
+}
+
+
+function CheckoutPage() {
+  const navigate = useNavigate();
+  const {
+    items,
+    itemCount,
+    subtotalLabel,
+    updateItemQuantity,
+    removeItem,
+    clearCart,
+  } = useCart();
+  const [form, setForm] = useState({
+    customer_name: "",
+    customer_email: "",
+    customer_phone: "",
+    delivery_notes: "",
+  });
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmation, setConfirmation] = useState(null);
+
+  function handleChange(event) {
+    const { name, value } = event.target;
+    setForm((currentForm) => ({ ...currentForm, [name]: value }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (!items.length) {
+      setError("Add at least one product before checking out.");
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      setError("");
+      const response = await submitOrder({
+        ...form,
+        items: items.map((item) => ({
+          product_id: item.productId,
+          quantity: item.quantity,
+        })),
+      });
+      setConfirmation(response);
+      clearCart();
+    } catch (submitError) {
+      setError(submitError.message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="page-shell">
+      <Header cartCount={itemCount} />
+
+      <main className="checkout-page">
+        <section className="checkout-shell">
+          <div className="checkout-panel">
+            <p className="eyebrow">Checkout</p>
+            <h1>Finalize your order</h1>
+            <p className="checkout-intro">
+              Review your cart, leave delivery notes, and confirm the bakery order in one step.
+            </p>
+
+            {confirmation ? (
+              <section className="confirmation-panel">
+                <p className="eyebrow">Order Confirmed</p>
+                <h2>{confirmation.order_number}</h2>
+                <p>{confirmation.message}</p>
+                <div className="checkout-summary__row checkout-summary__row--total">
+                  <span>Total</span>
+                  <strong>{confirmation.subtotal_label}</strong>
+                </div>
+                <ul className="confirmation-list">
+                  {confirmation.items.map((item) => (
+                    <li key={item.product_id}>
+                      <span>
+                        {item.name} x {item.quantity}
+                      </span>
+                      <strong>{item.line_total_label}</strong>
+                    </li>
+                  ))}
+                </ul>
+                <div className="hero-actions">
+                  <button className="button button--solid" onClick={() => navigate("/")}>
+                    Continue browsing
+                  </button>
+                </div>
+              </section>
+            ) : (
+              <form className="checkout-form" onSubmit={handleSubmit}>
+                <label>
+                  Full name
+                  <input
+                    name="customer_name"
+                    onChange={handleChange}
+                    required
+                    type="text"
+                    value={form.customer_name}
+                  />
+                </label>
+                <label>
+                  Email
+                  <input
+                    name="customer_email"
+                    onChange={handleChange}
+                    required
+                    type="email"
+                    value={form.customer_email}
+                  />
+                </label>
+                <label>
+                  Phone
+                  <input
+                    name="customer_phone"
+                    onChange={handleChange}
+                    type="tel"
+                    value={form.customer_phone}
+                  />
+                </label>
+                <label>
+                  Delivery notes
+                  <textarea
+                    name="delivery_notes"
+                    onChange={handleChange}
+                    placeholder="Gate code, celebration note, or delivery timing."
+                    rows="4"
+                    value={form.delivery_notes}
+                  />
+                </label>
+
+                {error ? <p className="status-panel">{error}</p> : null}
+
+                <div className="hero-actions">
+                  <button className="button button--solid" disabled={isSubmitting || !items.length} type="submit">
+                    {isSubmitting ? "Confirming..." : "Place order"}
+                  </button>
+                  <Link className="button button--ghost" to="/">
+                    Keep shopping
+                  </Link>
+                </div>
+              </form>
+            )}
+          </div>
+
+          <aside className="checkout-summary">
+            <p className="eyebrow">Order Summary</p>
+            <h2>{items.length ? `${itemCount} items selected` : "Your cart is empty"}</h2>
+            <p>
+              {items.length
+                ? "Adjust quantities before confirming the order."
+                : "Return to the homepage and add products before checking out."}
+            </p>
+
+            {items.length ? (
+              <ul className="checkout-list">
+                {items.map((item) => (
+                  <li className="checkout-item" key={item.productId}>
+                    <div>
+                      <strong>{item.name}</strong>
+                      <p>{item.priceLabel} each</p>
+                    </div>
+
+                    <div className="checkout-item__controls">
+                      <div className="quantity-stepper">
+                        <button
+                          className="button button--inline"
+                          onClick={() => updateItemQuantity(item.productId, item.quantity - 1)}
+                          type="button"
+                        >
+                          -
+                        </button>
+                        <span>{item.quantity}</span>
+                        <button
+                          className="button button--inline"
+                          onClick={() => updateItemQuantity(item.productId, item.quantity + 1)}
+                          type="button"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <button className="button button--ghost" onClick={() => removeItem(item.productId)} type="button">
+                        Remove
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            <div className="checkout-summary__row checkout-summary__row--total">
+              <span>Subtotal</span>
+              <strong>{subtotalLabel}</strong>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<HomePage />} path="/" />
+      <Route element={<ProductDetailPage />} path="/products/:slug" />
+      <Route element={<CheckoutPage />} path="/checkout" />
+    </Routes>
+  );
+}
+
+
+export default function App() {
+  return (
+    <CartProvider>
+      <AppRoutes />
+    </CartProvider>
+  );
+}
