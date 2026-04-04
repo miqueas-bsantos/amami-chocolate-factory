@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 DATABASE_PATH = Path(__file__).resolve().parents[1] / "amami.db"
-MANAGER_PAGE_SIZE = 10
+MANAGER_PAGE_SIZE = 20
 TRANSPARENT_IMAGE_DATA_URL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="
 ALLOWED_ORDER_STATUSES = {"pending", "sold", "canceled"}
 

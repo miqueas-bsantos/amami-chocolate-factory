@@ -1,5 +1,7 @@
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
 
+import { trackApiRequest } from "../loading/requestActivity";
+
 
 async function parseJson(response) {
   const text = await response.text();
@@ -16,25 +18,27 @@ async function parseJson(response) {
 
 
 export async function authFetch(path, { accessToken, onUnauthorized, ...options } = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(options.headers ?? {}),
-      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-    },
+  return trackApiRequest(async () => {
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: {
+        ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+        ...(options.headers ?? {}),
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+    });
+
+    const data = await parseJson(response);
+    if (response.status === 401 || response.status === 403) {
+      onUnauthorized?.(response, data);
+    }
+
+    if (!response.ok) {
+      throw new Error(data?.detail ?? "Admin request failed.");
+    }
+
+    return data;
   });
-
-  const data = await parseJson(response);
-  if (response.status === 401 || response.status === 403) {
-    onUnauthorized?.(response, data);
-  }
-
-  if (!response.ok) {
-    throw new Error(data?.detail ?? "Admin request failed.");
-  }
-
-  return data;
 }
 
 

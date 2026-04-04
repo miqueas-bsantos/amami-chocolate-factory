@@ -4,6 +4,7 @@ const CACHE_PREFIX = "amami-cache";
 const CACHE_TTL_MS = 1000 * 60 * 10;
 
 import { authFetch, authUploadFetch } from "./auth/authFetch";
+import { trackApiRequest } from "./loading/requestActivity";
 
 function getCached(cacheKey) {
   if (!cacheKey) {
@@ -49,25 +50,27 @@ async function requestJson(path, options = {}, settings = {}) {
     }
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers ?? {}),
-    },
-    ...options,
+  return trackApiRequest(async () => {
+    const response = await fetch(`${API_BASE}${path}`, {
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers ?? {}),
+      },
+      ...options,
+    });
+
+    const rawText = await response.text();
+    const data = rawText ? JSON.parse(rawText) : null;
+    if (!response.ok) {
+      throw new Error(data.detail ?? "Request failed");
+    }
+
+    if (options.method === undefined) {
+      setCached(cacheKey, data);
+    }
+
+    return data;
   });
-
-  const rawText = await response.text();
-  const data = rawText ? JSON.parse(rawText) : null;
-  if (!response.ok) {
-    throw new Error(data.detail ?? "Request failed");
-  }
-
-  if (options.method === undefined) {
-    setCached(cacheKey, data);
-  }
-
-  return data;
 }
 
 
@@ -97,6 +100,11 @@ export function fetchProduct(slug) {
   return requestJson(`/api/products/${slug}`, {}, { cacheKey: `product:${slug}` });
 }
 
+export function fetchProductSearch(query) {
+  const search = query.trim();
+  return requestJson(`/api/products/search?q=${encodeURIComponent(search)}`, {}, { cacheKey: `product-search:${search.toLowerCase()}` });
+}
+
 export function addCartItem(productId, quantity = 1) {
   return requestJson(
     "/api/cart/items",
@@ -120,8 +128,14 @@ export function submitOrder(payload) {
 }
 
 
-export function fetchManagerOrders({ accessToken, onUnauthorized, page = 1 }) {
-  return managerRequest(`/api/admin/orders?page=${page}`, {
+export function fetchManagerOrders({ accessToken, onUnauthorized, page = 1, search = "" }) {
+  const query = new URLSearchParams({ page: String(page) });
+  const trimmedSearch = search.trim();
+  if (trimmedSearch) {
+    query.set("search", trimmedSearch);
+  }
+
+  return managerRequest(`/api/admin/orders?${query.toString()}`, {
     accessToken,
     onUnauthorized,
   });
@@ -162,8 +176,14 @@ export function fetchManagerSalesSummary({ accessToken, onUnauthorized, startDat
 }
 
 
-export function fetchManagerProducts({ accessToken, onUnauthorized, page = 1 }) {
-  return managerRequest(`/api/admin/products?page=${page}`, {
+export function fetchManagerProducts({ accessToken, onUnauthorized, page = 1, search = "" }) {
+  const query = new URLSearchParams({ page: String(page) });
+  const trimmedSearch = search.trim();
+  if (trimmedSearch) {
+    query.set("search", trimmedSearch);
+  }
+
+  return managerRequest(`/api/admin/products?${query.toString()}`, {
     accessToken,
     onUnauthorized,
   });

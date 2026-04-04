@@ -19,6 +19,8 @@ import HeroSection from "./components/HeroSection";
 import ProductCard from "./components/ProductCard";
 import PromotionBanner from "./components/PromotionBanner";
 import { CartProvider, useCart } from "./hooks/useCart";
+import GlobalLoadingIndicator from "./loading/GlobalLoadingIndicator";
+import SearchResultsPage from "./search/SearchResultsPage";
 import { useHomepage } from "./hooks/useHomepage";
 import { appTheme } from "./theme";
 
@@ -559,6 +561,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route element={<HomePage />} path="/" />
+      <Route element={<SearchResultsPage />} path="/search" />
       <Route element={<ProductDetailPage />} path="/products/:slug" />
       <Route element={<CheckoutPage />} path="/checkout" />
       <Route element={<RequireAdminRoute mode="guest" />}>
@@ -581,6 +584,7 @@ export default function App() {
   return (
     <ThemeProvider theme={appTheme}>
       <CssBaseline />
+      <GlobalLoadingIndicator />
       <AuthProvider>
         <CartProvider>
           <AppRoutes />

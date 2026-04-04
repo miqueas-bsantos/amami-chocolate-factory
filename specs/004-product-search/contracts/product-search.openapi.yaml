@@ -1,0 +1,347 @@
+openapi: 3.1.0
+info:
+  title: Product Search API
+  version: 0.1.0
+  description: Public and protected search contract for storefront product discovery and manager filtering workflows.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /api/products/search:
+    get:
+      summary: Search storefront products
+      description: Returns matching catalog products for the customer-facing search experience.
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          description: Raw customer-entered search text.
+      responses:
+        '200':
+          description: Search completed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorefrontProductSearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/admin/products:
+    get:
+      summary: List or search manager products
+      description: Returns a paginated manager product list. When `search` is provided, the results are filtered by product name, slug, collection, and category.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Optional product search term. Clients should reset page to 1 when the value changes.
+      responses:
+        '200':
+          description: Product page returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerProductSearchPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/orders:
+    get:
+      summary: List or search manager orders
+      description: Returns a paginated manager order list. When `search` is provided, the results are filtered by order number and client fields.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: search
+          schema:
+            type: string
+          description: Optional order search term. Clients should reset page to 1 when the value changes.
+      responses:
+        '200':
+          description: Order page returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerOrderSearchPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: The request payload or query is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is required.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: The authenticated user is not allowed to access this resource.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    StorefrontProductSearchResponse:
+      type: object
+      required:
+        - query
+        - normalized_query
+        - items
+        - total_items
+      properties:
+        query:
+          type: string
+        normalized_query:
+          type: string
+        total_items:
+          type: integer
+          minimum: 0
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/StorefrontProductSearchResult'
+    StorefrontProductSearchResult:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+        - category
+        - collection
+        - tagline
+        - price_cents
+        - price_label
+        - image_url
+        - accent_from
+        - accent_to
+        - inventory_count
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        collection:
+          type: string
+        tagline:
+          type: string
+        price_cents:
+          type: integer
+          minimum: 0
+        price_label:
+          type: string
+        image_url:
+          type: string
+        accent_from:
+          type: string
+        accent_to:
+          type: string
+        inventory_count:
+          type: integer
+          minimum: 0
+    ManagerProductSearchPage:
+      type: object
+      required:
+        - items
+        - page
+        - page_size
+        - total_items
+        - total_pages
+        - has_previous_page
+        - has_next_page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagerProductSearchResult'
+        page:
+          type: integer
+          minimum: 1
+        page_size:
+          type: integer
+          minimum: 1
+        total_items:
+          type: integer
+          minimum: 0
+        total_pages:
+          type: integer
+          minimum: 0
+        has_previous_page:
+          type: boolean
+        has_next_page:
+          type: boolean
+        search_term:
+          type:
+            - string
+            - 'null'
+    ManagerProductSearchResult:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+        - category
+        - collection
+        - tagline
+        - description
+        - price_cents
+        - inventory_count
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        collection:
+          type: string
+        tagline:
+          type: string
+        description:
+          type: string
+        price_cents:
+          type: integer
+          minimum: 0
+        inventory_count:
+          type: integer
+          minimum: 0
+        primary_image_url:
+          type:
+            - string
+            - 'null'
+        created_at:
+          type:
+            - string
+            - 'null'
+        updated_at:
+          type:
+            - string
+            - 'null'
+    ManagerOrderSearchPage:
+      type: object
+      required:
+        - items
+        - page
+        - page_size
+        - total_items
+        - total_pages
+        - has_previous_page
+        - has_next_page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManagerOrderSearchResult'
+        page:
+          type: integer
+          minimum: 1
+        page_size:
+          type: integer
+          minimum: 1
+        total_items:
+          type: integer
+          minimum: 0
+        total_pages:
+          type: integer
+          minimum: 0
+        has_previous_page:
+          type: boolean
+        has_next_page:
+          type: boolean
+        search_term:
+          type:
+            - string
+            - 'null'
+    ManagerOrderSearchResult:
+      type: object
+      required:
+        - id
+        - order_number
+        - created_at
+        - status
+        - subtotal_cents
+        - cart_item_count
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        order_number:
+          type: string
+        created_at:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending
+            - sold
+            - canceled
+        subtotal_cents:
+          type: integer
+          minimum: 0
+        cart_item_count:
+          type: integer
+          minimum: 0
+        client_notes:
+          type:
+            - string
+            - 'null'
+        customer_name:
+          type:
+            - string
+            - 'null'
+        customer_email:
+          type:
+            - string
+            - 'null'
+        customer_phone:
+          type:
+            - string
+            - 'null'
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: object

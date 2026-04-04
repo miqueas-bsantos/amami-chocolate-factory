@@ -23,6 +23,7 @@ import {
 import { useAdminAuth } from "../auth/AuthProvider";
 import OrderDetailDrawer from "./components/OrderDetailDrawer";
 import ManagerPagination, { ManagerEmptyState } from "./components/ManagerPagination";
+import ManagerSearchField from "./components/ManagerSearchField";
 import SalesSummaryChart from "./components/SalesSummaryChart";
 
 
@@ -41,6 +42,7 @@ export default function AdminOrdersPage() {
   const { accessToken, handleUnauthorized } = useAdminAuth();
   const [page, setPage] = useState(1);
   const [ordersPage, setOrdersPage] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
   const [ordersError, setOrdersError] = useState("");
   const [salesError, setSalesError] = useState("");
   const [selectedOrder, setSelectedOrder] = useState(null);
@@ -51,12 +53,17 @@ export default function AdminOrdersPage() {
   const loadOrders = useCallback(async (nextPage = page) => {
     try {
       setOrdersError("");
-      const payload = await fetchManagerOrders({ accessToken, onUnauthorized: handleUnauthorized, page: nextPage });
+      const payload = await fetchManagerOrders({
+        accessToken,
+        onUnauthorized: handleUnauthorized,
+        page: nextPage,
+        search: searchTerm,
+      });
       setOrdersPage(payload);
     } catch (error) {
       setOrdersError(error.message);
     }
-  }, [accessToken, handleUnauthorized, page]);
+  }, [accessToken, handleUnauthorized, page, searchTerm]);
 
   const loadSalesSummary = useCallback(async () => {
     try {
@@ -104,6 +111,16 @@ export default function AdminOrdersPage() {
     }
   }
 
+  function handleSearchChange(nextValue) {
+    setSearchTerm(nextValue);
+    setPage(1);
+  }
+
+  function handleSearchClear() {
+    setSearchTerm("");
+    setPage(1);
+  }
+
   const orderItems = ordersPage?.items ?? [];
   const statusOptions = useMemo(() => ["pending", "sold", "canceled"], []);
 
@@ -120,6 +137,14 @@ export default function AdminOrdersPage() {
           Review daily order activity, adjust supported statuses, and inspect each cart in detail.
         </Typography>
       </Box>
+
+      <ManagerSearchField
+        label="Search orders"
+        onChange={handleSearchChange}
+        onClear={handleSearchClear}
+        placeholder="Filter by order number, customer name, email, or phone"
+        value={searchTerm}
+      />
 
       {ordersError ? <Alert severity="warning">{ordersError}</Alert> : null}
       {salesError ? <Alert severity="warning">{salesError}</Alert> : null}
@@ -143,7 +168,13 @@ export default function AdminOrdersPage() {
                 <TableBody>
                   {orderItems.map((order) => (
                     <TableRow key={order.id} hover>
-                      <TableCell>{order.order_number}</TableCell>
+                      <TableCell>
+                        <Stack spacing={0.25}>
+                          <strong>{order.order_number}</strong>
+                          {order.customer_name ? <Typography variant="body2">{order.customer_name}</Typography> : null}
+                          {order.customer_email ? <Typography color="text.secondary" variant="caption">{order.customer_email}</Typography> : null}
+                        </Stack>
+                      </TableCell>
                       <TableCell>{order.created_at.slice(0, 10)}</TableCell>
                       <TableCell>{order.cart_item_count}</TableCell>
                       <TableCell>{order.client_notes || "-"}</TableCell>
@@ -173,7 +204,12 @@ export default function AdminOrdersPage() {
               />
             </>
           ) : (
-            <ManagerEmptyState description="Orders will appear here once new checkouts arrive or seeded manager orders are available." title="No orders to review" />
+            <ManagerEmptyState
+              description={searchTerm.trim()
+                ? "Try a different order number or customer identifier."
+                : "Orders will appear here once new checkouts arrive or seeded manager orders are available."}
+              title={searchTerm.trim() ? "No orders match this search" : "No orders to review"}
+            />
           )}
         </Grid>
         <Grid item lg={4} xs={12}>

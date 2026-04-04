@@ -8,9 +8,9 @@ import pytest
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
-from backend.app.admin import routes as admin_routes
 from backend.app.auth import dependencies as auth_dependencies
 from backend.app.main import app
+from backend.app.admin.services import manager_product_service
 from backend.app import storage as storage_module
 
 
@@ -384,12 +384,12 @@ def test_admin_delete_product_image_removes_stored_asset(monkeypatch):
     captured = {}
 
     monkeypatch.setattr(
-        admin_routes,
+        manager_product_service,
         "store_product_image",
         lambda *_args, **_kwargs: ("s3://amamis-assets/products/test-delete.png", "https://amamis-assets.s3.amazonaws.com/products/test-delete.png"),
     )
     monkeypatch.setattr(
-        admin_routes,
+        manager_product_service,
         "delete_product_image_asset",
         lambda storage_path: captured.setdefault("storage_path", storage_path),
     )

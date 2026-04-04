@@ -5,6 +5,8 @@ Auto-generated from all feature plans. Last updated: 2026-04-04
 ## Active Technologies
 - JavaScript ES2023 on React 18.3 frontend; Python 3.14 on FastAPI backend + React Router, MUI, AWS Amplify for existing admin auth, FastAPI, Pydantic, sqlite3, Starlette `UploadFile` support (003-manager-dashboard)
 - Existing SQLite database in `backend/amami.db`, extended with admin-facing order lifecycle fields and a `product_images` table; uploaded product images stored as app-managed files referenced from SQLite (003-manager-dashboard)
+- JavaScript ES2023 on React 18.3 frontend; Python 3.14 on FastAPI backend + React Router, MUI, FastAPI, Pydantic, sqlite3, existing browser-local caching helpers (004-product-search)
+- Existing SQLite database in `backend/amami.db`; search reads existing `products` and `orders` data without introducing a dedicated search engine (004-product-search)
 
 - JavaScript ES2023 on React 18.3 frontend; Python 3.14 on FastAPI backend + React Router, MUI, AWS Amplify Auth for Cognito integration, FastAPI, PyJWT or equivalent JWKS-capable JWT verifier (002-admin-cognito-auth)
 
@@ -25,6 +27,7 @@ cd src; pytest; ruff check .
 JavaScript ES2023 on React 18.3 frontend; Python 3.14 on FastAPI backend: Follow standard conventions
 
 ## Recent Changes
+- 004-product-search: Added JavaScript ES2023 on React 18.3 frontend; Python 3.14 on FastAPI backend + React Router, MUI, FastAPI, Pydantic, sqlite3, existing browser-local caching helpers
 - 003-manager-dashboard: Added JavaScript ES2023 on React 18.3 frontend; Python 3.14 on FastAPI backend + React Router, MUI, AWS Amplify for existing admin auth, FastAPI, Pydantic, sqlite3, Starlette `UploadFile` support
 
 - 002-admin-cognito-auth: Added JavaScript ES2023 on React 18.3 frontend; Python 3.14 on FastAPI backend + React Router, MUI, AWS Amplify Auth for Cognito integration, FastAPI, PyJWT or equivalent JWKS-capable JWT verifier

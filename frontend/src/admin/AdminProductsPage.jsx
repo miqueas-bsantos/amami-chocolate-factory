@@ -19,6 +19,7 @@ import ManagerPagination, { ManagerEmptyState } from "./components/ManagerPagina
 import ProductEditorForm, { emptyProductForm } from "./components/ProductEditorForm";
 import ProductImageUploadField from "./components/ProductImageUploadField";
 import ProductListTable from "./components/ProductListTable";
+import ManagerSearchField from "./components/ManagerSearchField";
 
 
 function toProductForm(product) {
@@ -67,6 +68,7 @@ export default function AdminProductsPage() {
   const { accessToken, handleUnauthorized } = useAdminAuth();
   const [page, setPage] = useState(1);
   const [productsPage, setProductsPage] = useState(null);
+  const [searchTerm, setSearchTerm] = useState("");
   const [error, setError] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -76,12 +78,17 @@ export default function AdminProductsPage() {
   const loadProducts = useCallback(async (nextPage = page) => {
     try {
       setError("");
-      const payload = await fetchManagerProducts({ accessToken, onUnauthorized: handleUnauthorized, page: nextPage });
+      const payload = await fetchManagerProducts({
+        accessToken,
+        onUnauthorized: handleUnauthorized,
+        page: nextPage,
+        search: searchTerm,
+      });
       setProductsPage(payload);
     } catch (loadError) {
       setError(loadError.message);
     }
-  }, [accessToken, handleUnauthorized, page]);
+  }, [accessToken, handleUnauthorized, page, searchTerm]);
 
   useEffect(() => {
     loadProducts(page);
@@ -106,6 +113,16 @@ export default function AdminProductsPage() {
     setSelectedProduct(null);
     setSubmitError("");
     setForm(emptyProductForm);
+  }
+
+  function handleSearchChange(nextValue) {
+    setSearchTerm(nextValue);
+    setPage(1);
+  }
+
+  function handleSearchClear() {
+    setSearchTerm("");
+    setPage(1);
   }
 
   async function handleEdit(product) {
@@ -233,6 +250,14 @@ export default function AdminProductsPage() {
         </Typography>
       </div>
 
+      <ManagerSearchField
+        label="Search products"
+        onChange={handleSearchChange}
+        onClear={handleSearchClear}
+        placeholder="Filter by name, slug, category, or collection"
+        value={searchTerm}
+      />
+
       {error ? <Alert severity="warning">{error}</Alert> : null}
       {submitError ? <Alert severity="error">{submitError}</Alert> : null}
 
@@ -272,7 +297,12 @@ export default function AdminProductsPage() {
               />
             </>
           ) : (
-            <ManagerEmptyState description="Create the first manager product to populate this catalog table." title="No products available" />
+            <ManagerEmptyState
+              description={searchTerm.trim()
+                ? "Try a different product name, slug, collection, or category."
+                : "Create the first manager product to populate this catalog table."}
+              title={searchTerm.trim() ? "No products match this search" : "No products available"}
+            />
           )}
         </Grid>
       </Grid>
