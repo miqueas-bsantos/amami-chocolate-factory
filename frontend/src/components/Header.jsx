@@ -18,6 +18,7 @@ export default function Header({ cartCount }) {
         <a href="/#collections">Collections</a>
         <a href="/#featured">Featured</a>
         <a href="/#shop">Shop</a>
+        <Link to="/admin/login">Admin Login</Link>
       </nav>
 
       <AppButton className="header-cta" to={cartCount ? "/checkout" : "/#shop"}>

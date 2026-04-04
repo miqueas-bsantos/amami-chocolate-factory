@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
+export const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
 const CACHE_PREFIX = "amami-cache";
 const CACHE_TTL_MS = 1000 * 60 * 10;
 

@@ -5,6 +5,8 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from .admin.routes import router as admin_router
+from .auth.config import AdminAuthConfigurationError, validate_cognito_settings
 from .database import DATABASE_PATH, create_db_and_tables, get_connection
 from .schemas import (
     CartItemRequest,
@@ -89,6 +91,13 @@ async def lifespan(_: FastAPI):
     with sqlite3.connect(DATABASE_PATH) as connection:
         connection.row_factory = sqlite3.Row
         seed_database(connection)
+
+    try:
+        validate_cognito_settings()
+        app.state.admin_auth_config_error = None
+    except AdminAuthConfigurationError as exc:
+        app.state.admin_auth_config_error = str(exc)
+
     yield
 
 
@@ -104,6 +113,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(admin_router)
 
 
 @app.get("/api/health")

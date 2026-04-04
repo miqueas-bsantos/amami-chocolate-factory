@@ -1,0 +1,69 @@
+openapi: 3.1.0
+info:
+  title: Admin Authentication API
+  version: 0.1.0
+  description: Minimal protected admin identity contract for the application.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /api/admin/me:
+    get:
+      summary: Get current admin identity
+      description: Returns the normalized admin identity for the current authenticated request.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Authenticated admin identity returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminIdentity'
+        '401':
+          description: Missing, invalid, or expired bearer token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Authenticated user does not have admin authorization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AdminIdentity:
+      type: object
+      required:
+        - subject
+        - email
+        - roles
+        - isAdmin
+      properties:
+        subject:
+          type: string
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+          nullable: true
+        roles:
+          type: array
+          items:
+            type: string
+        isAdmin:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string

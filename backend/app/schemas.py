@@ -114,3 +114,11 @@ class CheckoutResponse(BaseModel):
     subtotal_label: str
     items: list[CheckoutLineItem]
     message: str
+
+
+class AdminIdentityResponse(BaseModel):
+    subject: str
+    email: str | None = None
+    display_name: str
+    groups: list[str]
+    is_admin: bool = True

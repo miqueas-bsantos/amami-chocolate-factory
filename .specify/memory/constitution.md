@@ -3,7 +3,7 @@
 ## Core Principles
 
 ### I. Static-First
-The platform may use a split frontend and backend architecture when the feature requires dynamic product, cart, or catalog behavior. Frontend experiences must remain deployable independently, and backend services must stay narrowly scoped to supporting the customer-facing shopping flows.
+The platform may use a split frontend and backend architecture when the feature requires dynamic product, cart, catalog, or authenticated admin behavior. Frontend experiences must remain deployable independently, and backend services must stay narrowly scoped to supporting customer-facing shopping flows or authenticated internal admin access control required by approved features.
 
 ### II. Simplicity
 Keep the stack minimal. Use React for the frontend and only introduce backend services, build tooling, or extra dependencies when they directly support required product behavior. Avoid unnecessary abstractions.

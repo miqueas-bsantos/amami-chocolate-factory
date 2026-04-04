@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
-import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
+import { Route, Routes, useNavigate, useParams } from "react-router-dom";
 
 import { addCartItem, fetchProduct, submitOrder } from "./api";
+import AdminHomePage from "./admin/AdminHomePage";
+import AdminLayout from "./admin/AdminLayout";
+import AdminLoginPage from "./admin/AdminLoginPage";
+import ForgotPasswordPage from "./admin/ForgotPasswordPage";
+import { AuthProvider } from "./auth/AuthProvider";
+import { RequireAdminRoute } from "./auth/RequireAdminRoute";
 import { AppButton } from "./components/AppButton";
 import FeaturedProduct from "./components/FeaturedProduct";
 import Header from "./components/Header";
@@ -15,12 +21,12 @@ import { useHomepage } from "./hooks/useHomepage";
 import { appTheme } from "./theme";
 
 
-function CartPreview() {
+function CartPreview({ className = "" }) {
   const { items, subtotalLabel } = useCart();
 
   if (!items.length) {
     return (
-      <aside className="cart-preview">
+      <aside className={`cart-preview ${className}`.trim()}>
         <p className="eyebrow">Cart</p>
         <h3>Your box is still empty</h3>
         <p>Add cakes or pastries from the homepage to keep building your order.</p>
@@ -29,7 +35,7 @@ function CartPreview() {
   }
 
   return (
-    <aside className="cart-preview">
+    <aside className={`cart-preview ${className}`.trim()}>
       <p className="eyebrow">Cart</p>
       <h3>Ready to checkout</h3>
       <ul>
@@ -51,6 +57,43 @@ function CartPreview() {
       </AppButton>
     </aside>
   );
+}
+
+
+function useTransientCartPreview() {
+  const [phase, setPhase] = useState("hidden");
+  const timersRef = useRef([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
+
+  function showCartPreview() {
+    timersRef.current.forEach((timer) => window.clearTimeout(timer));
+    timersRef.current = [];
+
+    setPhase("visible");
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setPhase("fading");
+      }, 1600)
+    );
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        setPhase("hidden");
+      }, 2000)
+    );
+  }
+
+  return {
+    cartPreviewClassName: phase === "fading" ? "cart-preview--fading" : "cart-preview--visible",
+    isCartPreviewVisible: phase !== "hidden",
+    showCartPreview,
+  };
 }
 
 
@@ -82,6 +125,7 @@ function HomePage() {
   } = useHomepage();
   const [notice, setNotice] = useState("");
   const sentinelRef = useRef(null);
+  const { cartPreviewClassName, isCartPreviewVisible, showCartPreview } = useTransientCartPreview();
 
   useEffect(() => {
     if (!hasMore || !sentinelRef.current) {
@@ -108,6 +152,7 @@ function HomePage() {
       const response = await addCartItem(product.id, 1);
       addItem(product, response.quantity);
       setNotice(response.message);
+      showCartPreview();
     } catch (addError) {
       setNotice(addError.message);
     }
@@ -189,8 +234,7 @@ function HomePage() {
             {isLoadingMore ? <p className="status-inline">Loading more pastries...</p> : null}
             {!hasMore && sections.length ? <p className="status-inline">You have reached the end of today&apos;s menu.</p> : null}
           </section>
-
-          <CartPreview />
+          {isCartPreviewVisible ? <CartPreview className={cartPreviewClassName} /> : null}
         </main>
       ) : null}
     </div>
@@ -205,6 +249,7 @@ function ProductDetailPage() {
   const [product, setProduct] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const { cartPreviewClassName, isCartPreviewVisible, showCartPreview } = useTransientCartPreview();
 
   useEffect(() => {
     let active = true;
@@ -242,6 +287,7 @@ function ProductDetailPage() {
       const response = await addCartItem(product.id, 1);
       addItem(product, response.quantity);
       setNotice(response.message);
+      showCartPreview();
     } catch (addError) {
       setNotice(addError.message);
     }
@@ -293,8 +339,7 @@ function ProductDetailPage() {
             </div>
           </section>
         ) : null}
-
-        <CartPreview />
+        {isCartPreviewVisible ? <CartPreview className={cartPreviewClassName} /> : null}
       </main>
     </div>
   );
@@ -408,7 +453,7 @@ function CheckoutPage() {
                     name="customer_email"
                     onChange={handleChange}
                     required
-                    type="email"
+                    type="text"
                     value={form.customer_email}
                   />
                 </label>
@@ -514,6 +559,15 @@ function AppRoutes() {
       <Route element={<HomePage />} path="/" />
       <Route element={<ProductDetailPage />} path="/products/:slug" />
       <Route element={<CheckoutPage />} path="/checkout" />
+      <Route element={<RequireAdminRoute mode="guest" />}>
+        <Route element={<AdminLoginPage />} path="/admin/login" />
+        <Route element={<ForgotPasswordPage />} path="/admin/forgot-password" />
+      </Route>
+      <Route element={<RequireAdminRoute />} path="/admin">
+        <Route element={<AdminLayout />}>
+          <Route element={<AdminHomePage />} index />
+        </Route>
+      </Route>
     </Routes>
   );
 }
@@ -523,9 +577,11 @@ export default function App() {
   return (
     <ThemeProvider theme={appTheme}>
       <CssBaseline />
-      <CartProvider>
-        <AppRoutes />
-      </CartProvider>
+      <AuthProvider>
+        <CartProvider>
+          <AppRoutes />
+        </CartProvider>
+      </AuthProvider>
     </ThemeProvider>
   );
 }
