@@ -1,3 +1,6 @@
+import { AppButton } from "./AppButton";
+
+
 export default function PromotionBanner({ promotion, onViewDetails }) {
   return (
     <article
@@ -11,9 +14,9 @@ export default function PromotionBanner({ promotion, onViewDetails }) {
         <h3>{promotion.title}</h3>
         <p>{promotion.description}</p>
       </div>
-      <button className="button button--solid" onClick={() => onViewDetails(promotion.target_slug)}>
+      <AppButton className="button button--solid" onClick={() => onViewDetails(promotion.target_slug)}>
         {promotion.cta_label}
-      </button>
+      </AppButton>
     </article>
   );
 }

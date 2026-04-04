@@ -1,9 +1,12 @@
+import { AppButton, AppSurfaceButton } from "./AppButton";
+
+
 export default function ProductCard({ product, emphasis, onAddToCart, onViewDetails }) {
   return (
     <article className={`product-card product-card--${emphasis}`}>
-      <button className="product-card__image-button" onClick={() => onViewDetails(product.slug)}>
+      <AppSurfaceButton className="product-card__image-button" onClick={() => onViewDetails(product.slug)}>
         <img alt={product.name} loading="lazy" src={product.image_url} />
-      </button>
+      </AppSurfaceButton>
 
       <div className="product-card__content">
         <p className="product-meta">
@@ -20,12 +23,12 @@ export default function ProductCard({ product, emphasis, onAddToCart, onViewDeta
           </div>
 
           <div className="product-card__actions">
-            <button className="button button--inline" onClick={() => onViewDetails(product.slug)}>
+            <AppButton className="button button--inline" onClick={() => onViewDetails(product.slug)} tone="inline">
               Details
-            </button>
-            <button className="button button--solid button--small" onClick={() => onAddToCart(product)}>
+            </AppButton>
+            <AppButton className="button button--solid button--small" onClick={() => onAddToCart(product)} small>
               Add to Cart
-            </button>
+            </AppButton>
           </div>
         </div>
       </div>

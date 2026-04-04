@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { AppButton } from "./AppButton";
+
 
 export default function Header({ cartCount }) {
   return (
@@ -18,13 +20,13 @@ export default function Header({ cartCount }) {
         <a href="/#shop">Shop</a>
       </nav>
 
-      <Link className="header-cta" to={cartCount ? "/checkout" : "/#shop"}>
+      <AppButton className="header-cta" to={cartCount ? "/checkout" : "/#shop"}>
         {cartCount ? "Checkout" : "Order Now"}
-      </Link>
+      </AppButton>
 
-      <Link className="cart-pill" aria-label={`${cartCount} items in cart`} to="/checkout">
+      <AppButton aria-label={`${cartCount} items in cart`} className="cart-pill" to="/checkout" tone="ghost">
         Cart {cartCount}
-      </Link>
+      </AppButton>
     </header>
   );
 }

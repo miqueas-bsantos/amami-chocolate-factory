@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import CssBaseline from "@mui/material/CssBaseline";
+import { ThemeProvider } from "@mui/material/styles";
 import { Link, Route, Routes, useNavigate, useParams } from "react-router-dom";
 
 import { addCartItem, fetchProduct, submitOrder } from "./api";
+import { AppButton } from "./components/AppButton";
 import FeaturedProduct from "./components/FeaturedProduct";
 import Header from "./components/Header";
 import HeroSection from "./components/HeroSection";
@@ -9,6 +12,7 @@ import ProductCard from "./components/ProductCard";
 import PromotionBanner from "./components/PromotionBanner";
 import { CartProvider, useCart } from "./hooks/useCart";
 import { useHomepage } from "./hooks/useHomepage";
+import { appTheme } from "./theme";
 
 
 function CartPreview() {
@@ -42,9 +46,9 @@ function CartPreview() {
         <span>Subtotal</span>
         <strong>{subtotalLabel}</strong>
       </div>
-      <Link className="button button--solid cart-preview__cta" to="/checkout">
+      <AppButton className="button button--solid cart-preview__cta" to="/checkout">
         Continue to checkout
-      </Link>
+      </AppButton>
     </aside>
   );
 }
@@ -132,9 +136,9 @@ function HomePage() {
               <p className="eyebrow">Curated Collections</p>
               <h2>Scroll through celebration cakes, macarons, and plated dessert edits.</h2>
             </div>
-            <a className="button button--ghost" href="#shop">
+            <AppButton className="button button--ghost" href="#shop" tone="ghost">
               Jump to products
-            </a>
+            </AppButton>
           </section>
 
           <div className="promotion-strip">
@@ -162,9 +166,9 @@ function HomePage() {
                     <h2>{section.title}</h2>
                     <p>{section.description}</p>
                   </div>
-                  <button className="button button--ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+                  <AppButton className="button button--ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} tone="ghost">
                     Back to top
-                  </button>
+                  </AppButton>
                 </div>
 
                 <div className="product-grid">
@@ -249,9 +253,9 @@ function ProductDetailPage() {
       {notice ? <div className="toast-notice">{notice}</div> : null}
 
       <main className="detail-page">
-        <button className="button button--ghost" onClick={() => navigate("/")}>
+        <AppButton className="button button--ghost" onClick={() => navigate("/")} tone="ghost">
           Back to homepage
-        </button>
+        </AppButton>
 
         {error ? <p className="status-panel">{error}</p> : null}
         {!product && !error ? <p className="status-panel">Preparing the product detail...</p> : null}
@@ -279,12 +283,12 @@ function ProductDetailPage() {
               </div>
 
               <div className="hero-actions">
-                <button className="button button--solid" onClick={handleAddToCart}>
+                <AppButton className="button button--solid" onClick={handleAddToCart}>
                   Order Now
-                </button>
-                <button className="button button--ghost" onClick={() => navigate("/checkout")}>
+                </AppButton>
+                <AppButton className="button button--ghost" onClick={() => navigate("/checkout")} tone="ghost">
                   Go to checkout
-                </button>
+                </AppButton>
               </div>
             </div>
           </section>
@@ -381,9 +385,9 @@ function CheckoutPage() {
                   ))}
                 </ul>
                 <div className="hero-actions">
-                  <button className="button button--solid" onClick={() => navigate("/")}>
+                  <AppButton className="button button--solid" onClick={() => navigate("/")}>
                     Continue browsing
-                  </button>
+                  </AppButton>
                 </div>
               </section>
             ) : (
@@ -431,12 +435,12 @@ function CheckoutPage() {
                 {error ? <p className="status-panel">{error}</p> : null}
 
                 <div className="hero-actions">
-                  <button className="button button--solid" disabled={isSubmitting || !items.length} type="submit">
+                  <AppButton className="button button--solid" disabled={isSubmitting || !items.length} type="submit">
                     {isSubmitting ? "Confirming..." : "Place order"}
-                  </button>
-                  <Link className="button button--ghost" to="/">
+                  </AppButton>
+                  <AppButton className="button button--ghost" to="/" tone="ghost">
                     Keep shopping
-                  </Link>
+                  </AppButton>
                 </div>
               </form>
             )}
@@ -462,26 +466,30 @@ function CheckoutPage() {
 
                     <div className="checkout-item__controls">
                       <div className="quantity-stepper">
-                        <button
+                        <AppButton
                           className="button button--inline"
                           onClick={() => updateItemQuantity(item.productId, item.quantity - 1)}
+                          small
+                          tone="inline"
                           type="button"
                         >
                           -
-                        </button>
+                        </AppButton>
                         <span>{item.quantity}</span>
-                        <button
+                        <AppButton
                           className="button button--inline"
                           onClick={() => updateItemQuantity(item.productId, item.quantity + 1)}
+                          small
+                          tone="inline"
                           type="button"
                         >
                           +
-                        </button>
+                        </AppButton>
                       </div>
 
-                      <button className="button button--ghost" onClick={() => removeItem(item.productId)} type="button">
+                      <AppButton className="button button--ghost" onClick={() => removeItem(item.productId)} tone="ghost" type="button">
                         Remove
-                      </button>
+                      </AppButton>
                     </div>
                   </li>
                 ))}
@@ -513,8 +521,11 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <CartProvider>
-      <AppRoutes />
-    </CartProvider>
+    <ThemeProvider theme={appTheme}>
+      <CssBaseline />
+      <CartProvider>
+        <AppRoutes />
+      </CartProvider>
+    </ThemeProvider>
   );
 }

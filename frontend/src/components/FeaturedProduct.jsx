@@ -1,3 +1,6 @@
+import { AppButton } from "./AppButton";
+
+
 export default function FeaturedProduct({ product, onAddToCart, onViewDetails }) {
   return (
     <section className="featured-panel" id="featured">
@@ -10,12 +13,12 @@ export default function FeaturedProduct({ product, onAddToCart, onViewDetails })
           <strong>{product.price_label}</strong>
         </div>
         <div className="hero-actions">
-          <button className="button button--solid" onClick={() => onAddToCart(product)}>
+          <AppButton className="button button--solid" onClick={() => onAddToCart(product)}>
             Order Now
-          </button>
-          <button className="button button--ghost" onClick={() => onViewDetails(product.slug)}>
+          </AppButton>
+          <AppButton className="button button--ghost" onClick={() => onViewDetails(product.slug)} tone="ghost">
             View Product
-          </button>
+          </AppButton>
         </div>
       </div>
       <div
