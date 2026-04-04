@@ -9,6 +9,7 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 
 import { toCurrencyLabel } from "../../api";
+import { selectProductImageVariant } from "../../image/selectProductImageVariant";
 
 
 export default function ProductListTable({ items, onEdit }) {
@@ -32,7 +33,7 @@ export default function ProductListTable({ items, onEdit }) {
                 <Box
                   alt={product.name}
                   component="img"
-                  src={product.primary_image_url || "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="}
+                  src={selectProductImageVariant(product.image_variants, "manager-table", product.primary_image_url || "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")}
                   sx={{ display: "block", flexShrink: 0, height: 56, objectFit: "cover", width: 56 }}
                 />
                 <Stack spacing={0.5}>

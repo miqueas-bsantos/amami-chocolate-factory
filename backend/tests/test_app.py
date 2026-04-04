@@ -1,8 +1,10 @@
+from io import BytesIO
 from pathlib import Path
 import sys
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
+from PIL import Image
 import pytest
 
 
@@ -12,6 +14,12 @@ from backend.app.auth import dependencies as auth_dependencies
 from backend.app.main import app
 from backend.app.admin.services import manager_product_service
 from backend.app import storage as storage_module
+
+
+def build_png_bytes(size=(1200, 900), color=(214, 128, 150, 255)):
+    buffer = BytesIO()
+    Image.new("RGBA", size, color).save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 class DummySettings:
@@ -43,8 +51,10 @@ def test_homepage_payload_contains_sections_and_featured_product():
     data = response.json()
     assert data["brand_name"] == "Amami Chocolate Factory"
     assert data["featured_product"]["slug"] == "rose-cloud-cake"
+    assert data["hero"]["image_variants"]["fallback_url"]
     assert len(data["sections"]) == 1
     assert len(data["sections"][0]["products"]) == 4
+    assert data["sections"][0]["products"][0]["image_variants"]["fallback_url"]
     assert data["has_more"] is True
 
 
@@ -56,6 +66,7 @@ def test_products_endpoint_paginates_results():
     data = response.json()
     assert data["section"]["id"] == "section-2"
     assert len(data["section"]["products"]) == 4
+    assert data["section"]["products"][0]["image_variants"]["fallback_url"]
     assert data["next_page"] == 3
 
 
@@ -251,12 +262,16 @@ def test_admin_can_upload_product_image(monkeypatch):
         upload_response = client.post(
             f"/api/admin/products/{product_id}/images",
             headers=headers,
-            files={"file": ("product.png", b"fake-image-bytes", "image/png")},
+            files={"file": ("product.png", build_png_bytes(), "image/png")},
             data={"is_primary": "true"},
         )
 
     assert upload_response.status_code == 201
-    assert upload_response.json()["public_url"].startswith("/uploads/products/")
+    payload = upload_response.json()
+    assert payload["public_url"].startswith("/uploads/products/original/")
+    assert payload["width"] == 1200
+    assert payload["height"] == 900
+    assert {variant["surface_key"] for variant in payload["variants"]} >= {"homepage-card", "header-thumb", "cart-summary", "manager-table"}
     storage_module.get_product_image_storage_settings.cache_clear()
 
 
@@ -286,13 +301,13 @@ def test_admin_product_detail_reflects_new_primary_image(monkeypatch):
         first_upload = client.post(
             f"/api/admin/products/{product_id}/images",
             headers=headers,
-            files={"file": ("product-1.png", b"first-image", "image/png")},
+            files={"file": ("product-1.png", build_png_bytes(color=(140, 80, 120, 255)), "image/png")},
             data={"is_primary": "false"},
         )
         second_upload = client.post(
             f"/api/admin/products/{product_id}/images",
             headers=headers,
-            files={"file": ("product-2.png", b"second-image", "image/png")},
+            files={"file": ("product-2.png", build_png_bytes(color=(90, 140, 160, 255)), "image/png")},
             data={"is_primary": "true"},
         )
         detail_response = client.get(f"/api/admin/products/{product_id}", headers=headers)
@@ -304,6 +319,7 @@ def test_admin_product_detail_reflects_new_primary_image(monkeypatch):
     assert detail["primary_image_url"] == second_upload.json()["public_url"]
     assert detail["images"][0]["id"] == second_upload.json()["id"]
     assert detail["images"][0]["is_primary"] is True
+    assert detail["images"][0]["variants"]
 
 
 def test_admin_can_reorder_delete_and_reassign_primary_product_images(monkeypatch):
@@ -332,19 +348,19 @@ def test_admin_can_reorder_delete_and_reassign_primary_product_images(monkeypatc
         first_image = client.post(
             f"/api/admin/products/{product_id}/images",
             headers=headers,
-            files={"file": ("product-1.png", b"first-image", "image/png")},
+            files={"file": ("product-1.png", build_png_bytes(color=(200, 60, 120, 255)), "image/png")},
             data={"is_primary": "true"},
         ).json()
         second_image = client.post(
             f"/api/admin/products/{product_id}/images",
             headers=headers,
-            files={"file": ("product-2.png", b"second-image", "image/png")},
+            files={"file": ("product-2.png", build_png_bytes(color=(80, 120, 200, 255)), "image/png")},
             data={"is_primary": "false"},
         ).json()
         third_image = client.post(
             f"/api/admin/products/{product_id}/images",
             headers=headers,
-            files={"file": ("product-3.png", b"third-image", "image/png")},
+            files={"file": ("product-3.png", build_png_bytes(color=(120, 200, 80, 255)), "image/png")},
             data={"is_primary": "false"},
         ).json()
 
@@ -381,17 +397,35 @@ def test_admin_can_reorder_delete_and_reassign_primary_product_images(monkeypatc
 def test_admin_delete_product_image_removes_stored_asset(monkeypatch):
     headers = authorize_admin(monkeypatch)
     slug = f"delete-asset-{uuid4().hex[:8]}"
-    captured = {}
+    captured = []
 
     monkeypatch.setattr(
         manager_product_service,
-        "store_product_image",
-        lambda *_args, **_kwargs: ("s3://amamis-assets/products/test-delete.png", "https://amamis-assets.s3.amazonaws.com/products/test-delete.png"),
+        "store_product_image_bundle",
+        lambda *_args, **_kwargs: {
+            "file_name": "test-delete.png",
+            "content_type": "image/png",
+            "storage_path": "s3://amamis-assets/products/original/test-delete.png",
+            "public_url": "https://amamis-assets.s3.amazonaws.com/products/original/test-delete.png",
+            "width": 1200,
+            "height": 900,
+            "variants": [
+                {
+                    "surface_key": "manager-table",
+                    "variant_key": "manager-table",
+                    "storage_path": "s3://amamis-assets/products/manager-table/test-delete-manager-table.png",
+                    "public_url": "https://amamis-assets.s3.amazonaws.com/products/manager-table/test-delete-manager-table.png",
+                    "width": 72,
+                    "height": 72,
+                    "quality_label": "thumbnail",
+                }
+            ],
+        },
     )
     monkeypatch.setattr(
         manager_product_service,
         "delete_product_image_asset",
-        lambda storage_path: captured.setdefault("storage_path", storage_path),
+        lambda storage_path: captured.append(storage_path),
     )
 
     with TestClient(app) as client:
@@ -416,7 +450,7 @@ def test_admin_delete_product_image_removes_stored_asset(monkeypatch):
         upload_response = client.post(
             f"/api/admin/products/{product_id}/images",
             headers=headers,
-            files={"file": ("product.png", b"fake-image-bytes", "image/png")},
+            files={"file": ("product.png", build_png_bytes(), "image/png")},
             data={"is_primary": "true"},
         )
         image_id = upload_response.json()["id"]
@@ -426,7 +460,10 @@ def test_admin_delete_product_image_removes_stored_asset(monkeypatch):
         )
 
     assert delete_response.status_code == 200
-    assert captured["storage_path"] == "s3://amamis-assets/products/test-delete.png"
+    assert captured == [
+        "s3://amamis-assets/products/manager-table/test-delete-manager-table.png",
+        "s3://amamis-assets/products/original/test-delete.png",
+    ]
 
 
 def test_store_product_image_uses_s3_when_configured(monkeypatch, tmp_path):

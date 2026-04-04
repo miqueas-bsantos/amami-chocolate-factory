@@ -6,3 +6,4 @@ PyJWT[crypto]==2.10.1
 python-multipart==0.0.20
 python-dotenv==1.1.1
 boto3==1.42.83
+Pillow==11.2.1

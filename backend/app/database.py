@@ -50,10 +50,37 @@ def _promo_from_row(row: sqlite3.Row) -> dict[str, object] | None:
     }
 
 
+def _product_image_variants(connection: sqlite3.Connection, image_id: int) -> list[dict[str, object]]:
+    rows = connection.execute(
+        """
+        SELECT id, image_id, surface_key, variant_key, storage_path, public_url, width, height, quality_label, created_at
+        FROM product_image_variants
+        WHERE image_id = ?
+        ORDER BY surface_key ASC, id ASC
+        """,
+        (image_id,),
+    ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "image_id": row["image_id"],
+            "surface_key": row["surface_key"],
+            "variant_key": row["variant_key"],
+            "storage_path": row["storage_path"],
+            "public_url": row["public_url"],
+            "width": row["width"],
+            "height": row["height"],
+            "quality_label": row["quality_label"],
+            "created_at": row["created_at"],
+        }
+        for row in rows
+    ]
+
+
 def _product_images(connection: sqlite3.Connection, product_id: int) -> list[dict[str, object]]:
     rows = connection.execute(
         """
-        SELECT id, product_id, file_name, content_type, storage_path, public_url, sort_order, is_primary, created_at
+        SELECT id, product_id, file_name, content_type, storage_path, public_url, width, height, sort_order, is_primary, created_at
         FROM product_images
         WHERE product_id = ?
         ORDER BY is_primary DESC, sort_order ASC, id ASC
@@ -68,9 +95,12 @@ def _product_images(connection: sqlite3.Connection, product_id: int) -> list[dic
             "content_type": row["content_type"],
             "storage_path": row["storage_path"],
             "public_url": row["public_url"],
+            "width": row["width"],
+            "height": row["height"],
             "sort_order": row["sort_order"],
             "is_primary": bool(row["is_primary"]),
             "created_at": row["created_at"],
+            "variants": _product_image_variants(connection, row["id"]),
         }
         for row in rows
     ]
@@ -94,7 +124,49 @@ def _refresh_product_primary_image(connection: sqlite3.Connection, product_id: i
     )
 
 
-def _product_summary_from_row(row: sqlite3.Row) -> dict[str, object]:
+def _product_image_variant_map(connection: sqlite3.Connection, product_id: int, fallback_url: str | None) -> dict[str, object] | None:
+    primary_image = connection.execute(
+        """
+        SELECT id, storage_path, public_url, width, height
+        FROM product_images
+        WHERE product_id = ?
+        ORDER BY is_primary DESC, sort_order ASC, id ASC
+        LIMIT 1
+        """,
+        (product_id,),
+    ).fetchone()
+    if primary_image is None and not fallback_url:
+        return None
+
+    surfaces = {}
+    if primary_image is not None:
+        for variant in _product_image_variants(connection, primary_image["id"]):
+            surfaces[variant["surface_key"]] = {
+                "surface_key": variant["surface_key"],
+                "variant_key": variant["variant_key"],
+                "storage_path": variant["storage_path"],
+                "public_url": variant["public_url"],
+                "width": variant["width"],
+                "height": variant["height"],
+                "quality_label": variant["quality_label"],
+            }
+
+    return {
+        "original": {
+            "surface_key": "original",
+            "variant_key": "original",
+            "storage_path": primary_image["storage_path"] if primary_image is not None else None,
+            "public_url": primary_image["public_url"] if primary_image is not None else fallback_url,
+            "width": primary_image["width"] if primary_image is not None else None,
+            "height": primary_image["height"] if primary_image is not None else None,
+            "quality_label": "original",
+        } if primary_image is not None or fallback_url else None,
+        "surfaces": surfaces,
+        "fallback_url": fallback_url or (primary_image["public_url"] if primary_image is not None else None),
+    }
+
+
+def _product_summary_from_row(connection: sqlite3.Connection, row: sqlite3.Row) -> dict[str, object]:
     return {
         "id": row["id"],
         "slug": row["slug"],
@@ -108,6 +180,7 @@ def _product_summary_from_row(row: sqlite3.Row) -> dict[str, object]:
         "accent_from": row["accent_from"],
         "accent_to": row["accent_to"],
         "primary_image_url": row["primary_image_url"] or row["image_url"],
+        "image_variants": _product_image_variant_map(connection, row["id"], row["primary_image_url"] or row["image_url"]),
         "promo": _promo_from_row(row),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
@@ -198,13 +271,30 @@ def create_db_and_tables() -> None:
                 content_type TEXT NOT NULL,
                 storage_path TEXT NOT NULL,
                 public_url TEXT NOT NULL,
+                width INTEGER,
+                height INTEGER,
                 sort_order INTEGER NOT NULL DEFAULT 1,
                 is_primary INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (product_id) REFERENCES products(id)
             );
 
+            CREATE TABLE IF NOT EXISTS product_image_variants (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                image_id INTEGER NOT NULL,
+                surface_key TEXT NOT NULL,
+                variant_key TEXT NOT NULL,
+                storage_path TEXT NOT NULL,
+                public_url TEXT NOT NULL,
+                width INTEGER NOT NULL,
+                height INTEGER NOT NULL,
+                quality_label TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (image_id) REFERENCES product_images(id)
+            );
+
             CREATE INDEX IF NOT EXISTS idx_product_images_product_id ON product_images(product_id);
+            CREATE INDEX IF NOT EXISTS idx_product_image_variants_image_id ON product_image_variants(image_id);
             CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at);
             """
         )
@@ -217,6 +307,8 @@ def create_db_and_tables() -> None:
         _ensure_column(connection, "products", "promo_ends_at TEXT")
         _ensure_column(connection, "products", "created_at TEXT")
         _ensure_column(connection, "products", "updated_at TEXT")
+        _ensure_column(connection, "product_images", "width INTEGER")
+        _ensure_column(connection, "product_images", "height INTEGER")
 
         connection.execute(
             "UPDATE products SET created_at = COALESCE(created_at, CURRENT_TIMESTAMP), updated_at = COALESCE(updated_at, CURRENT_TIMESTAMP)"
@@ -259,7 +351,7 @@ def get_manager_products(connection: sqlite3.Connection, page: int, page_size: i
     ).fetchall()
     total_items = connection.execute("SELECT COUNT(*) AS total FROM products").fetchone()["total"]
     return {
-        "items": [_product_summary_from_row(row) for row in rows],
+        "items": [_product_summary_from_row(connection, row) for row in rows],
         **_pagination_payload(total_items, page, page_size),
     }
 
@@ -284,7 +376,7 @@ def get_manager_product_detail(connection: sqlite3.Connection, product_id: int) 
     ).fetchone()
     if row is None:
         return None
-    payload = _product_summary_from_row(row)
+    payload = _product_summary_from_row(connection, row)
     payload["images"] = _product_images(connection, product_id)
     return payload
 
@@ -383,7 +475,10 @@ def add_product_image(
     content_type: str,
     storage_path: str,
     public_url: str,
+    width: int | None,
+    height: int | None,
     is_primary: bool,
+    variants: list[dict[str, object]] | None = None,
 ) -> dict[str, object] | None:
     product = connection.execute("SELECT id FROM products WHERE id = ? LIMIT 1", (product_id,)).fetchone()
     if product is None:
@@ -402,11 +497,29 @@ def add_product_image(
         cursor = connection.execute(
             """
             INSERT INTO product_images (
-                product_id, file_name, content_type, storage_path, public_url, sort_order, is_primary
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                product_id, file_name, content_type, storage_path, public_url, width, height, sort_order, is_primary
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (product_id, file_name, content_type, storage_path, public_url, sort_order, int(should_be_primary)),
+            (product_id, file_name, content_type, storage_path, public_url, width, height, sort_order, int(should_be_primary)),
         )
+        for variant in variants or []:
+            connection.execute(
+                """
+                INSERT INTO product_image_variants (
+                    image_id, surface_key, variant_key, storage_path, public_url, width, height, quality_label
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    cursor.lastrowid,
+                    variant["surface_key"],
+                    variant["variant_key"],
+                    variant["storage_path"],
+                    variant["public_url"],
+                    variant["width"],
+                    variant["height"],
+                    variant["quality_label"],
+                ),
+            )
         if should_be_primary:
             connection.execute(
                 "UPDATE products SET image_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
@@ -424,9 +537,12 @@ def add_product_image(
         "content_type": image_row["content_type"],
         "storage_path": image_row["storage_path"],
         "public_url": image_row["public_url"],
+        "width": image_row["width"],
+        "height": image_row["height"],
         "sort_order": image_row["sort_order"],
         "is_primary": bool(image_row["is_primary"]),
         "created_at": image_row["created_at"],
+        "variants": _product_image_variants(connection, image_row["id"]),
     }
 
 
@@ -493,6 +609,7 @@ def delete_product_image(connection: sqlite3.Connection, product_id: int, image_
         return None
 
     with connection:
+        connection.execute("DELETE FROM product_image_variants WHERE image_id = ?", (image_id,))
         connection.execute("DELETE FROM product_images WHERE id = ? AND product_id = ?", (image_id, product_id))
         remaining_rows = connection.execute(
             "SELECT id FROM product_images WHERE product_id = ? ORDER BY sort_order ASC, id ASC",

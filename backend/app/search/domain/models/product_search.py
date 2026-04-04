@@ -1,5 +1,7 @@
 from pydantic import BaseModel
 
+from ....public.models.product import ProductImageVariantMap
+
 
 class StorefrontProductSearchResult(BaseModel):
     id: int
@@ -11,6 +13,7 @@ class StorefrontProductSearchResult(BaseModel):
     price_cents: int
     price_label: str
     image_url: str
+    image_variants: ProductImageVariantMap | None = None
     accent_from: str
     accent_to: str
     inventory_count: int
@@ -36,6 +39,7 @@ class ManagerProductSearchResult(BaseModel):
     accent_from: str
     accent_to: str
     primary_image_url: str | None = None
+    image_variants: ProductImageVariantMap | None = None
     created_at: str | None = None
     updated_at: str | None = None
 

@@ -15,7 +15,7 @@ from ..repositories.manager_product_repository import (
     set_product_image_primary,
     update_product,
 )
-from ...storage import ProductImageStorageError, delete_product_image_asset, store_product_image
+from ...storage import ProductImageStorageError, delete_product_image_asset, store_product_image_bundle
 
 
 def get_products_page(connection, *, page: int, page_size: int) -> dict[str, object]:
@@ -66,18 +66,21 @@ def upload_image(
     suffix = Path(file.filename or "upload.bin").suffix or ".bin"
     generated_name = f"{uuid4().hex}{suffix.lower()}"
     try:
-        storage_path, public_url = store_product_image(payload, generated_name, file.content_type, product_uploads_dir)
+        stored_image = store_product_image_bundle(payload, generated_name, file.content_type, product_uploads_dir)
     except ProductImageStorageError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc
 
     image = create_product_image(
         connection,
         product_id=product_id,
-        file_name=file.filename or generated_name,
-        content_type=file.content_type,
-        storage_path=storage_path,
-        public_url=public_url,
+        file_name=stored_image["file_name"],
+        content_type=stored_image["content_type"],
+        storage_path=stored_image["storage_path"],
+        public_url=stored_image["public_url"],
+        width=stored_image["width"],
+        height=stored_image["height"],
         is_primary=is_primary,
+        variants=stored_image["variants"],
     )
     if image is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
@@ -109,6 +112,8 @@ def delete_product_image_asset_entry(connection, *, product_id: int, image_id: i
     if image is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product image not found.")
     try:
+        for variant in image.get("variants", []):
+            delete_product_image_asset(variant["storage_path"])
         delete_product_image_asset(image["storage_path"])
     except ProductImageStorageError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc)) from exc

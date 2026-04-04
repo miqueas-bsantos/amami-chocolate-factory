@@ -19,6 +19,7 @@ import HeroSection from "./components/HeroSection";
 import ProductCard from "./components/ProductCard";
 import PromotionBanner from "./components/PromotionBanner";
 import { CartProvider, useCart } from "./hooks/useCart";
+import { selectProductImageVariant } from "./image/selectProductImageVariant";
 import GlobalLoadingIndicator from "./loading/GlobalLoadingIndicator";
 import SearchResultsPage from "./search/SearchResultsPage";
 import { useHomepage } from "./hooks/useHomepage";
@@ -281,6 +282,10 @@ function ProductDetailPage() {
   useTimedNotice(notice, setNotice);
 
   const priceLabel = useMemo(() => product?.price_label ?? "", [product]);
+  const detailImageUrl = useMemo(
+    () => selectProductImageVariant(product?.image_variants, "detail-hero", product?.image_url ?? ""),
+    [product]
+  );
 
   async function handleAddToCart() {
     if (!product) {
@@ -318,7 +323,7 @@ function ProductDetailPage() {
                 background: `linear-gradient(135deg, ${product.accent_from}, ${product.accent_to})`,
               }}
             >
-              <img alt={product.name} src={product.image_url} />
+              <img alt={product.name} src={detailImageUrl} />
             </div>
 
             <div className="detail-copy">

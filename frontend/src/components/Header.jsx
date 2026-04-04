@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useProductSearch } from "../search/useProductSearch";
+import { selectProductImageVariant } from "../image/selectProductImageVariant";
 import { AppButton } from "./AppButton";
 
 
@@ -86,7 +87,7 @@ export default function Header({ cartCount }) {
                       onMouseDown={(event) => event.preventDefault()}
                       type="button"
                     >
-                      <img alt="" aria-hidden="true" src={item.image_url} />
+                      <img alt="" aria-hidden="true" src={selectProductImageVariant(item.image_variants, "header-thumb", item.image_url)} />
                       <span>
                         <strong>{item.name}</strong>
                         <small>

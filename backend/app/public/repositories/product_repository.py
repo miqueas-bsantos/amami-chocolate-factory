@@ -3,6 +3,60 @@ from __future__ import annotations
 import sqlite3
 
 
+def _product_image_variants(connection: sqlite3.Connection, image_id: int) -> list[sqlite3.Row]:
+    return connection.execute(
+        """
+        SELECT surface_key, variant_key, storage_path, public_url, width, height, quality_label
+        FROM product_image_variants
+        WHERE image_id = ?
+        ORDER BY surface_key ASC, id ASC
+        """,
+        (image_id,),
+    ).fetchall()
+
+
+def get_product_image_variant_map(connection: sqlite3.Connection, product_id: int, fallback_url: str | None) -> dict[str, object] | None:
+    primary_image = connection.execute(
+        """
+        SELECT id, storage_path, public_url, width, height
+        FROM product_images
+        WHERE product_id = ?
+        ORDER BY is_primary DESC, sort_order ASC, id ASC
+        LIMIT 1
+        """,
+        (product_id,),
+    ).fetchone()
+    if primary_image is None and not fallback_url:
+        return None
+
+    surfaces = {}
+    if primary_image is not None:
+        for row in _product_image_variants(connection, primary_image["id"]):
+            surfaces[row["surface_key"]] = {
+                "surface_key": row["surface_key"],
+                "variant_key": row["variant_key"],
+                "storage_path": row["storage_path"],
+                "public_url": row["public_url"],
+                "width": row["width"],
+                "height": row["height"],
+                "quality_label": row["quality_label"],
+            }
+
+    return {
+        "original": {
+            "surface_key": "original",
+            "variant_key": "original",
+            "storage_path": primary_image["storage_path"] if primary_image is not None else None,
+            "public_url": primary_image["public_url"] if primary_image is not None else fallback_url,
+            "width": primary_image["width"] if primary_image is not None else None,
+            "height": primary_image["height"] if primary_image is not None else None,
+            "quality_label": "original",
+        } if primary_image is not None or fallback_url else None,
+        "surfaces": surfaces,
+        "fallback_url": fallback_url or (primary_image["public_url"] if primary_image is not None else None),
+    }
+
+
 def get_hero_product(connection: sqlite3.Connection) -> sqlite3.Row | None:
     return connection.execute("SELECT * FROM products WHERE is_hero = 1 LIMIT 1").fetchone()
 

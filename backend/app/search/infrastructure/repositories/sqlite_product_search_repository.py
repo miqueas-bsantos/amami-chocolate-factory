@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from ....public.repositories.product_repository import get_product_image_variant_map
 from ...domain.models.product_search import (
     ManagerProductSearchPage,
     ManagerProductSearchResult,
@@ -88,6 +89,7 @@ class SqliteProductSearchRepository:
             price_cents=row["price_cents"],
             price_label=f"${row['price_cents'] / 100:.2f}",
             image_url=row["image_url"],
+            image_variants=get_product_image_variant_map(self.connection, row["id"], row["image_url"]),
             accent_from=row["accent_from"],
             accent_to=row["accent_to"],
             inventory_count=row["inventory_count"],
@@ -107,6 +109,7 @@ class SqliteProductSearchRepository:
             accent_from=row["accent_from"],
             accent_to=row["accent_to"],
             primary_image_url=row["primary_image_url"] or row["image_url"],
+            image_variants=get_product_image_variant_map(self.connection, row["id"], row["primary_image_url"] or row["image_url"]),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )

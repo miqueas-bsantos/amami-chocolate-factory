@@ -2,10 +2,13 @@ import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
+import Chip from "@mui/material/Chip";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
+
+import { selectProductImageVariant } from "../../image/selectProductImageVariant";
 
 
 export default function ProductImageUploadField({ disabled, images, onDelete, onMakePrimary, onMove, onReorder, onUpload, selectedProductName }) {
@@ -120,7 +123,7 @@ export default function ProductImageUploadField({ disabled, images, onDelete, on
               <Box
                 alt={image.file_name}
                 component="img"
-                src={image.public_url}
+                src={selectProductImageVariant(image.variants, "manager-table", image.public_url)}
                 sx={{
                   height: 72,
                   objectFit: "cover",
@@ -132,6 +135,18 @@ export default function ProductImageUploadField({ disabled, images, onDelete, on
                 <Typography color="text.secondary" variant="body2">
                   {image.is_primary ? "Primary image" : `Order ${index + 1}`}
                 </Typography>
+                {image.width && image.height ? (
+                  <Typography color="text.secondary" variant="caption">
+                    Source size: {image.width} x {image.height}
+                  </Typography>
+                ) : null}
+                {image.variants?.length ? (
+                  <Stack direction="row" spacing={0.75} sx={{ flexWrap: "wrap" }}>
+                    {image.variants.map((variant) => (
+                      <Chip key={`${image.id}-${variant.variant_key}`} label={`${variant.surface_key}: ${variant.width}x${variant.height}`} size="small" variant="outlined" />
+                    ))}
+                  </Stack>
+                ) : null}
               </Stack>
               <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
                 <Button disabled={activeImageId === image.id || image.is_primary} onClick={() => handleImageAction(image.id, () => onMakePrimary(image.id))} size="small" variant="outlined">

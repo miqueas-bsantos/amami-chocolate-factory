@@ -1,0 +1,295 @@
+openapi: 3.1.0
+info:
+  title: Responsive Image Resize Variants API
+  version: 0.1.0
+  description: Contract updates for product image upload, product payloads, and surface-specific image variant metadata.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /api/admin/products/{product_id}/images:
+    post:
+      summary: Upload a product image and generate responsive variants
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: product_id
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                isPrimary:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Image uploaded and variant generation completed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductImageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/products/{product_id}:
+    get:
+      summary: Return manager product detail with variant-aware product images
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: product_id
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Product detail returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManagerProductDetailResponse'
+  /api/products:
+    get:
+      summary: Return paginated storefront product cards with surface-aware image metadata
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Product page returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductPagePayload'
+  /api/products/{product_slug}:
+    get:
+      summary: Return product detail with image variants
+      parameters:
+        - in: path
+          name: product_slug
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product detail returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: The request payload is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is required.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: The authenticated user is not allowed to access this resource.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ProductPagePayload:
+      type: object
+      required:
+        - section
+        - has_more
+      properties:
+        section:
+          type: object
+          properties:
+            id:
+              type: string
+            title:
+              type: string
+            description:
+              type: string
+            products:
+              type: array
+              items:
+                $ref: '#/components/schemas/ProductCard'
+        next_page:
+          type:
+            - integer
+            - 'null'
+        has_more:
+          type: boolean
+    ProductCard:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+        - price_cents
+        - price_label
+        - image_url
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        collection:
+          type: string
+        tagline:
+          type: string
+        price_cents:
+          type: integer
+        price_label:
+          type: string
+        image_url:
+          type: string
+        image_variants:
+          $ref: '#/components/schemas/ProductImageVariantMap'
+        accent_from:
+          type: string
+        accent_to:
+          type: string
+        inventory_count:
+          type: integer
+    ProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/ProductCard'
+        - type: object
+          required:
+            - description
+          properties:
+            description:
+              type: string
+    ManagerProductDetailResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        name:
+          type: string
+        primary_image_url:
+          type:
+            - string
+            - 'null'
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImageResponse'
+    ProductImageResponse:
+      type: object
+      required:
+        - id
+        - product_id
+        - file_name
+        - content_type
+        - storage_path
+        - public_url
+        - sort_order
+        - is_primary
+        - created_at
+      properties:
+        id:
+          type: integer
+        product_id:
+          type: integer
+        file_name:
+          type: string
+        content_type:
+          type: string
+        storage_path:
+          type: string
+        public_url:
+          type: string
+        width:
+          type:
+            - integer
+            - 'null'
+        height:
+          type:
+            - integer
+            - 'null'
+        sort_order:
+          type: integer
+        is_primary:
+          type: boolean
+        created_at:
+          type: string
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImageVariant'
+    ProductImageVariant:
+      type: object
+      required:
+        - surface_key
+        - variant_key
+        - public_url
+      properties:
+        surface_key:
+          type: string
+        variant_key:
+          type: string
+        storage_path:
+          type: string
+        public_url:
+          type: string
+        width:
+          type: integer
+        height:
+          type: integer
+    ProductImageVariantMap:
+      type: object
+      properties:
+        original:
+          $ref: '#/components/schemas/ProductImageVariant'
+        surfaces:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/ProductImageVariant'
+        fallback_url:
+          type: string
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string

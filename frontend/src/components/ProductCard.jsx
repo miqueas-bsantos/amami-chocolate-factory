@@ -1,11 +1,14 @@
 import { AppButton, AppSurfaceButton } from "./AppButton";
+import { selectProductImageVariant } from "../image/selectProductImageVariant";
 
 
 export default function ProductCard({ product, emphasis, onAddToCart, onViewDetails }) {
+  const imageUrl = selectProductImageVariant(product.image_variants, "homepage-card", product.image_url);
+
   return (
     <article className={`product-card product-card--${emphasis}`}>
       <AppSurfaceButton className="product-card__image-button" onClick={() => onViewDetails(product.slug)}>
-        <img alt={product.name} loading="lazy" src={product.image_url} />
+        <img alt={product.name} loading="lazy" src={imageUrl} />
       </AppSurfaceButton>
 
       <div className="product-card__content">

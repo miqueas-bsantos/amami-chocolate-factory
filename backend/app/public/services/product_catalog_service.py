@@ -6,14 +6,14 @@ from fastapi import HTTPException
 
 from ..models.homepage import CatalogSection, ProductPagePayload
 from ..models.product import ProductCard, ProductDetail
-from ..repositories.product_repository import get_product_by_slug, list_paginated_products
+from ..repositories.product_repository import get_product_by_slug, get_product_image_variant_map, list_paginated_products
 
 
 def price_label(price_cents: int) -> str:
     return f"${price_cents / 100:.2f}"
 
 
-def to_product_card(product: sqlite3.Row) -> ProductCard:
+def to_product_card(connection: sqlite3.Connection, product: sqlite3.Row) -> ProductCard:
     return ProductCard(
         id=product["id"],
         slug=product["slug"],
@@ -24,14 +24,15 @@ def to_product_card(product: sqlite3.Row) -> ProductCard:
         price_cents=product["price_cents"],
         price_label=price_label(product["price_cents"]),
         image_url=product["image_url"],
+        image_variants=get_product_image_variant_map(connection, product["id"], product["image_url"]),
         accent_from=product["accent_from"],
         accent_to=product["accent_to"],
         inventory_count=product["inventory_count"],
     )
 
 
-def to_product_detail(product: sqlite3.Row) -> ProductDetail:
-    base = to_product_card(product)
+def to_product_detail(connection: sqlite3.Connection, product: sqlite3.Row) -> ProductDetail:
+    base = to_product_card(connection, product)
     return ProductDetail(**base.model_dump(), description=product["description"])
 
 
@@ -60,7 +61,7 @@ def build_product_page(connection: sqlite3.Connection, page: int, page_size: int
             id=f"section-{page}",
             title=section_title(page),
             description=section_description(page),
-            products=[to_product_card(product) for product in products],
+            products=[to_product_card(connection, product) for product in products],
         ),
         next_page=next_page,
         has_more=has_more,
@@ -71,4 +72,4 @@ def get_product_detail(connection: sqlite3.Connection, product_slug: str) -> Pro
     product = get_product_by_slug(connection, product_slug)
     if product is None:
         raise HTTPException(status_code=404, detail="Product not found")
-    return to_product_detail(product)
+    return to_product_detail(connection, product)

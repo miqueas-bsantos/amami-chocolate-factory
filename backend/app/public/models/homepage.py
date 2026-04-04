@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from .product import ProductCard, ProductDetail
+from .product import ProductCard, ProductDetail, ProductImageVariantMap
 
 
 class PromotionCard(BaseModel):
@@ -23,6 +23,7 @@ class HeroContent(BaseModel):
     primary_cta_target: str
     secondary_cta_target: str
     image_url: str
+    image_variants: ProductImageVariantMap | None = None
     accent_from: str
     accent_to: str
 

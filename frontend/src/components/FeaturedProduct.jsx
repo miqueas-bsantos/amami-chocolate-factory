@@ -1,7 +1,10 @@
 import { AppButton } from "./AppButton";
+import { selectProductImageVariant } from "../image/selectProductImageVariant";
 
 
 export default function FeaturedProduct({ product, onAddToCart, onViewDetails }) {
+  const imageUrl = selectProductImageVariant(product.image_variants, "detail-hero", product.image_url);
+
   return (
     <section className="featured-panel" id="featured">
       <div className="featured-panel__copy">
@@ -27,7 +30,7 @@ export default function FeaturedProduct({ product, onAddToCart, onViewDetails })
           background: `linear-gradient(135deg, ${product.accent_from}, ${product.accent_to})`,
         }}
       >
-        <img alt={product.name} loading="lazy" src={product.image_url} />
+        <img alt={product.name} loading="lazy" src={imageUrl} />
       </div>
     </section>
   );

@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from ...public.models.product import ProductImageVariantMap
 
 
 class ProductPromotionPayload(BaseModel):
@@ -14,6 +16,19 @@ class ProductPromotionResponse(ProductPromotionPayload):
     pass
 
 
+class ProductImageVariantResponse(BaseModel):
+    id: int | None = None
+    image_id: int | None = None
+    surface_key: str
+    variant_key: str
+    storage_path: str
+    public_url: str
+    width: int | None = None
+    height: int | None = None
+    quality_label: str | None = None
+    created_at: str | None = None
+
+
 class ProductImageResponse(BaseModel):
     id: int
     product_id: int
@@ -21,9 +36,12 @@ class ProductImageResponse(BaseModel):
     content_type: str
     storage_path: str
     public_url: str
+    width: int | None = None
+    height: int | None = None
     sort_order: int
     is_primary: bool
     created_at: str
+    variants: list[ProductImageVariantResponse] = Field(default_factory=list)
 
 
 class ProductImageUpdateRequest(BaseModel):
@@ -61,13 +79,14 @@ class ManagerProductSummaryResponse(BaseModel):
     accent_from: str
     accent_to: str
     primary_image_url: str | None = None
+    image_variants: ProductImageVariantMap | None = None
     promo: ProductPromotionResponse | None = None
     created_at: str | None = None
     updated_at: str | None = None
 
 
 class ManagerProductDetailResponse(ManagerProductSummaryResponse):
-    images: list[ProductImageResponse] = []
+    images: list[ProductImageResponse] = Field(default_factory=list)
 
 
 class ManagerProductsPageResponse(BaseModel):

@@ -1,4 +1,9 @@
+import { selectProductImageVariant } from "../image/selectProductImageVariant";
+
+
 export default function HeroSection({ hero }) {
+  const imageUrl = selectProductImageVariant(hero.image_variants, "detail-hero", hero.image_url);
+
   return (
     <section className="hero-section" id="top">
       <div className="hero-copy">
@@ -24,7 +29,7 @@ export default function HeroSection({ hero }) {
       >
         <div className="hero-orbit hero-orbit--one" />
         <div className="hero-orbit hero-orbit--two" />
-        <img alt="Featured premium bakery item" src={hero.image_url} />
+        <img alt="Featured premium bakery item" src={imageUrl} />
       </div>
     </section>
   );

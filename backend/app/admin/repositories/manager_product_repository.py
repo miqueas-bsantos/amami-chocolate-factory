@@ -38,7 +38,10 @@ def create_product_image(
     content_type: str,
     storage_path: str,
     public_url: str,
+    width: int | None,
+    height: int | None,
     is_primary: bool,
+    variants: list[dict[str, object]] | None = None,
 ) -> dict[str, object] | None:
     return add_product_image(
         connection,
@@ -47,7 +50,10 @@ def create_product_image(
         content_type=content_type,
         storage_path=storage_path,
         public_url=public_url,
+        width=width,
+        height=height,
         is_primary=is_primary,
+        variants=variants,
     )
 
 
