@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import sqlite3
+from datetime import datetime, timedelta
 from urllib.parse import quote
 
 
@@ -195,53 +198,150 @@ PROMOTIONS = [
 
 
 def seed_database(connection: sqlite3.Connection) -> None:
-    existing_product = connection.execute("SELECT id FROM products LIMIT 1").fetchone()
-    if existing_product is not None:
-        return
+    if connection.execute("SELECT id FROM products LIMIT 1").fetchone() is None:
+        for index, item in enumerate(PRODUCTS):
+            promo_badge = "Seasonal" if index % 3 == 0 else None
+            promo_description = "Limited manager promo" if promo_badge else None
+            sale_price_cents = item["price_cents"] - 300 if promo_badge else None
+            connection.execute(
+                """
+                INSERT INTO products (
+                    slug, name, category, collection, tagline, description, price_cents,
+                    image_url, accent_from, accent_to, inventory_count, is_featured, is_hero,
+                    promo_badge_text, promo_description, promo_sale_price_cents, promo_is_active
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    item["slug"],
+                    item["name"],
+                    item["category"],
+                    item["collection"],
+                    item["tagline"],
+                    item["description"],
+                    item["price_cents"],
+                    _svg_image(item["name"], item["accent_from"], item["accent_to"]),
+                    item["accent_from"],
+                    item["accent_to"],
+                    item["inventory_count"],
+                    int(item.get("is_featured", False)),
+                    int(item.get("is_hero", False)),
+                    promo_badge,
+                    promo_description,
+                    sale_price_cents,
+                    int(bool(promo_badge)),
+                ),
+            )
 
-    for item in PRODUCTS:
-        connection.execute(
-            """
-            INSERT INTO products (
-                slug, name, category, collection, tagline, description, price_cents,
-                image_url, accent_from, accent_to, inventory_count, is_featured, is_hero
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                item["slug"],
-                item["name"],
-                item["category"],
-                item["collection"],
-                item["tagline"],
-                item["description"],
-                item["price_cents"],
-                _svg_image(item["name"], item["accent_from"], item["accent_to"]),
-                item["accent_from"],
-                item["accent_to"],
-                item["inventory_count"],
-                int(item.get("is_featured", False)),
-                int(item.get("is_hero", False)),
-            ),
-        )
+    if connection.execute("SELECT id FROM promotions LIMIT 1").fetchone() is None:
+        for item in PROMOTIONS:
+            connection.execute(
+                """
+                INSERT INTO promotions (
+                    title, eyebrow, description, cta_label, target_slug,
+                    accent_from, accent_to, is_active
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    item["title"],
+                    item["eyebrow"],
+                    item["description"],
+                    item["cta_label"],
+                    item["target_slug"],
+                    item["accent_from"],
+                    item["accent_to"],
+                    1,
+                ),
+            )
 
-    for item in PROMOTIONS:
-        connection.execute(
-            """
-            INSERT INTO promotions (
-                title, eyebrow, description, cta_label, target_slug,
-                accent_from, accent_to, is_active
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                item["title"],
-                item["eyebrow"],
-                item["description"],
-                item["cta_label"],
-                item["target_slug"],
-                item["accent_from"],
-                item["accent_to"],
-                1,
-            ),
-        )
+    products = connection.execute(
+        "SELECT id, name, price_cents, image_url FROM products ORDER BY id ASC"
+    ).fetchall()
+    for product in products:
+        image_exists = connection.execute(
+            "SELECT id FROM product_images WHERE product_id = ? LIMIT 1",
+            (product["id"],),
+        ).fetchone()
+        if image_exists is None:
+            connection.execute(
+                """
+                INSERT INTO product_images (
+                    product_id, file_name, content_type, storage_path, public_url, sort_order, is_primary
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    product["id"],
+                    f"seed-{product['id']}.svg",
+                    "image/svg+xml",
+                    f"seed/seed-{product['id']}.svg",
+                    product["image_url"],
+                    1,
+                    1,
+                ),
+            )
+
+    if connection.execute("SELECT id FROM orders LIMIT 1").fetchone() is None and products:
+        base_timestamp = datetime.utcnow().replace(hour=10, minute=30, second=0, microsecond=0)
+        for index in range(24):
+            product_a = products[index % len(products)]
+            product_b = products[(index + 1) % len(products)]
+            quantity_a = 1 + (index % 2)
+            quantity_b = 1
+            subtotal_cents = (product_a["price_cents"] * quantity_a) + (product_b["price_cents"] * quantity_b)
+            order_status = "pending"
+            if index % 5 == 0:
+                order_status = "canceled"
+            elif index % 2 == 0:
+                order_status = "sold"
+
+            created_at = (base_timestamp - timedelta(days=index)).strftime("%Y-%m-%d %H:%M:%S")
+            cursor = connection.execute(
+                """
+                INSERT INTO orders (
+                    order_number, customer_name, customer_email, customer_phone,
+                    delivery_notes, subtotal_cents, status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    f"SEED-{index + 1:04d}",
+                    f"Manager Customer {index + 1}",
+                    f"customer{index + 1}@example.com",
+                    "+55 11 90000-0000",
+                    "Gift wrap this order." if index % 3 == 0 else "Leave at reception.",
+                    subtotal_cents,
+                    order_status,
+                    created_at,
+                ),
+            )
+            order_id = cursor.lastrowid
+            connection.execute(
+                """
+                INSERT INTO order_items (
+                    order_id, product_id, product_name, quantity, unit_price_cents, line_total_cents
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    order_id,
+                    product_a["id"],
+                    product_a["name"],
+                    quantity_a,
+                    product_a["price_cents"],
+                    product_a["price_cents"] * quantity_a,
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO order_items (
+                    order_id, product_id, product_name, quantity, unit_price_cents, line_total_cents
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    order_id,
+                    product_b["id"],
+                    product_b["name"],
+                    quantity_b,
+                    product_b["price_cents"],
+                    product_b["price_cents"] * quantity_b,
+                ),
+            )
 
     connection.commit()

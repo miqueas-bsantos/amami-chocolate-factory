@@ -1,9 +1,11 @@
 import sqlite3
 from contextlib import asynccontextmanager
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from .admin.routes import router as admin_router
 from .auth.config import AdminAuthConfigurationError, validate_cognito_settings
@@ -23,6 +25,9 @@ from .schemas import (
     PromotionCard,
 )
 from .seed import seed_database
+
+
+UPLOADS_DIR = Path(__file__).resolve().parents[1] / "uploads"
 
 
 def _price_label(price_cents: int) -> str:
@@ -88,6 +93,8 @@ def _paginated_products(connection: sqlite3.Connection, page: int, page_size: in
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     create_db_and_tables()
+    (UPLOADS_DIR / "products").mkdir(parents=True, exist_ok=True)
+    app.state.product_uploads_dir = UPLOADS_DIR / "products"
     with sqlite3.connect(DATABASE_PATH) as connection:
         connection.row_factory = sqlite3.Row
         seed_database(connection)
@@ -102,6 +109,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Amami Chocolate Factory API", lifespan=lifespan)
+app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 app.add_middleware(
     CORSMiddleware,
@@ -135,7 +143,7 @@ def get_homepage(
 
     promotions = connection.execute("SELECT * FROM promotions WHERE is_active = 1 ORDER BY id ASC").fetchall()
     products, has_more, next_page = _paginated_products(connection, page, page_size)
-
+    print(hero_product)
     return HomepagePayload(
         brand_name="Amami Chocolate Factory",
         hero=HeroContent(
@@ -293,7 +301,7 @@ def checkout_order(
                 payload.customer_phone.strip() if payload.customer_phone else None,
                 payload.delivery_notes.strip() if payload.delivery_notes else None,
                 subtotal_cents,
-                "confirmed",
+                "pending",
             ),
         )
         order_id = cursor.lastrowid
@@ -323,10 +331,10 @@ def checkout_order(
     return CheckoutResponse(
         order_id=order_id,
         order_number=order_number,
-        status="confirmed",
+        status="pending",
         customer_name=customer_name,
         subtotal_cents=subtotal_cents,
         subtotal_label=_price_label(subtotal_cents),
         items=line_items,
-        message="Order confirmed. A bakery specialist will follow up shortly.",
+        message="Order received. A bakery specialist will follow up shortly.",
     )

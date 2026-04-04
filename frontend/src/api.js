@@ -1,6 +1,9 @@
 export const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
+export const MANAGER_PAGE_SIZE = 20;
 const CACHE_PREFIX = "amami-cache";
 const CACHE_TTL_MS = 1000 * 60 * 10;
+
+import { authFetch, authUploadFetch } from "./auth/authFetch";
 
 function getCached(cacheKey) {
   if (!cacheKey) {
@@ -54,7 +57,8 @@ async function requestJson(path, options = {}, settings = {}) {
     ...options,
   });
 
-  const data = await response.json();
+  const rawText = await response.text();
+  const data = rawText ? JSON.parse(rawText) : null;
   if (!response.ok) {
     throw new Error(data.detail ?? "Request failed");
   }
@@ -64,6 +68,21 @@ async function requestJson(path, options = {}, settings = {}) {
   }
 
   return data;
+}
+
+
+function managerRequest(path, { accessToken, onUnauthorized, method = "GET", body } = {}) {
+  return authFetch(path, {
+    accessToken,
+    onUnauthorized,
+    method,
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
+
+export function toCurrencyLabel(priceCents) {
+  return `$${(priceCents / 100).toFixed(2)}`;
 }
 
 export function fetchHomepage() {
@@ -98,4 +117,124 @@ export function submitOrder(payload) {
     },
     {}
   );
+}
+
+
+export function fetchManagerOrders({ accessToken, onUnauthorized, page = 1 }) {
+  return managerRequest(`/api/admin/orders?page=${page}`, {
+    accessToken,
+    onUnauthorized,
+  });
+}
+
+
+export function fetchManagerOrderDetail({ accessToken, onUnauthorized, orderId }) {
+  return managerRequest(`/api/admin/orders/${orderId}`, {
+    accessToken,
+    onUnauthorized,
+  });
+}
+
+
+export function updateManagerOrderStatus({ accessToken, onUnauthorized, orderId, status }) {
+  return managerRequest(`/api/admin/orders/${orderId}/status`, {
+    accessToken,
+    onUnauthorized,
+    method: "PATCH",
+    body: { status },
+  });
+}
+
+
+export function fetchManagerSalesSummary({ accessToken, onUnauthorized, startDate, endDate }) {
+  const query = new URLSearchParams();
+  if (startDate) {
+    query.set("start_date", startDate);
+  }
+  if (endDate) {
+    query.set("end_date", endDate);
+  }
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  return managerRequest(`/api/admin/sales-summary${suffix}`, {
+    accessToken,
+    onUnauthorized,
+  });
+}
+
+
+export function fetchManagerProducts({ accessToken, onUnauthorized, page = 1 }) {
+  return managerRequest(`/api/admin/products?page=${page}`, {
+    accessToken,
+    onUnauthorized,
+  });
+}
+
+
+export function fetchManagerProductDetail({ accessToken, onUnauthorized, productId }) {
+  return managerRequest(`/api/admin/products/${productId}`, {
+    accessToken,
+    onUnauthorized,
+  });
+}
+
+
+export function createManagerProduct({ accessToken, onUnauthorized, payload }) {
+  return managerRequest("/api/admin/products", {
+    accessToken,
+    onUnauthorized,
+    method: "POST",
+    body: payload,
+  });
+}
+
+
+export function updateManagerProduct({ accessToken, onUnauthorized, productId, payload }) {
+  return managerRequest(`/api/admin/products/${productId}`, {
+    accessToken,
+    onUnauthorized,
+    method: "PATCH",
+    body: payload,
+  });
+}
+
+
+export function uploadManagerProductImage({ accessToken, onUnauthorized, productId, file, isPrimary = false }) {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("isPrimary", String(isPrimary));
+  return authUploadFetch(`/api/admin/products/${productId}/images`, {
+    accessToken,
+    onUnauthorized,
+    method: "POST",
+    body: formData,
+  });
+}
+
+
+export function updateManagerProductImage({ accessToken, onUnauthorized, productId, imageId, isPrimary }) {
+  return managerRequest(`/api/admin/products/${productId}/images/${imageId}`, {
+    accessToken,
+    onUnauthorized,
+    method: "PATCH",
+    body: { is_primary: isPrimary },
+  });
+}
+
+
+export function reorderManagerProductImages({ accessToken, onUnauthorized, productId, imageIds }) {
+  return managerRequest(`/api/admin/products/${productId}/images/reorder`, {
+    accessToken,
+    onUnauthorized,
+    method: "POST",
+    body: { image_ids: imageIds },
+  });
+}
+
+
+export function deleteManagerProductImage({ accessToken, onUnauthorized, productId, imageId }) {
+  return managerRequest(`/api/admin/products/${productId}/images/${imageId}`, {
+    accessToken,
+    onUnauthorized,
+    method: "DELETE",
+  });
 }

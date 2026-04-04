@@ -267,6 +267,7 @@ export function AuthProvider({ children }) {
     () => ({
       accessToken,
       bootstrapSession,
+      handleUnauthorized,
       completeNewPassword,
       configurationError,
       currentAdmin,
@@ -280,7 +281,7 @@ export function AuthProvider({ children }) {
       refreshIdentity,
       clearAuthError: () => setErrorMessage(""),
     }),
-    [accessToken, bootstrapSession, configurationError, currentAdmin, errorMessage, signInChallenge, status]
+    [accessToken, bootstrapSession, configurationError, currentAdmin, errorMessage, handleUnauthorized, signInChallenge, status]
   );
 
   return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;

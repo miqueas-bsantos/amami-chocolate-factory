@@ -1,0 +1,606 @@
+openapi: 3.1.0
+info:
+  title: Manager Dashboard API
+  version: 0.1.0
+  description: Protected admin contract for manager products, orders, and sales summary workflows.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /api/admin/products:
+    get:
+      summary: List manager products
+      description: Returns a paginated product list for the Manager Products workspace.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Product page returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductListPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      summary: Create a product
+      description: Creates a new catalog product from manager-provided details.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductWriteRequest'
+      responses:
+        '201':
+          description: Product created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/products/{productId}:
+    patch:
+      summary: Update a product
+      description: Updates product details and promotion metadata for an existing product.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProductWriteRequest'
+      responses:
+        '200':
+          description: Product updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/products/{productId}/images:
+    post:
+      summary: Upload a product image
+      description: Uploads an image file and attaches it to the selected product.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                isPrimary:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Product image uploaded successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductImage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/orders:
+    get:
+      summary: List manager orders
+      description: Returns a paginated order overview table for the Manager Orders workspace.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+      responses:
+        '200':
+          description: Order page returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/orders/{orderId}:
+    get:
+      summary: Get order detail
+      description: Returns the full manager-visible detail for one order.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Order detail returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/orders/{orderId}/status:
+    patch:
+      summary: Update order status
+      description: Updates a manager order status to pending, sold, or canceled.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderStatusUpdateRequest'
+      responses:
+        '200':
+          description: Order status updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/sales-summary:
+    get:
+      summary: Get sales summary
+      description: Returns daily sold and canceled sales metrics for the requested date range.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: start_date
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: end_date
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Sales summary returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesSummaryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: The request payload or query is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, invalid, or expired bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Authenticated user lacks admin authorization.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: The requested product or order was not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ProductPromotion:
+      type: object
+      properties:
+        badgeText:
+          type: string
+          nullable: true
+        promoDescription:
+          type: string
+          nullable: true
+        salePriceCents:
+          type: integer
+          nullable: true
+        isActive:
+          type: boolean
+        startsAt:
+          type: string
+          format: date-time
+          nullable: true
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+    ProductImage:
+      type: object
+      required:
+        - id
+        - productId
+        - publicUrl
+        - isPrimary
+        - sortOrder
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        publicUrl:
+          type: string
+        isPrimary:
+          type: boolean
+        sortOrder:
+          type: integer
+    ProductSummary:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+        - category
+        - collection
+        - priceCents
+        - inventoryCount
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        collection:
+          type: string
+        tagline:
+          type: string
+        priceCents:
+          type: integer
+        inventoryCount:
+          type: integer
+        primaryImageUrl:
+          type: string
+          nullable: true
+        promo:
+          $ref: '#/components/schemas/ProductPromotion'
+    ProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/ProductSummary'
+        - type: object
+          required:
+            - description
+            - images
+          properties:
+            description:
+              type: string
+            accentFrom:
+              type: string
+            accentTo:
+              type: string
+            images:
+              type: array
+              items:
+                $ref: '#/components/schemas/ProductImage'
+    ProductWriteRequest:
+      type: object
+      required:
+        - slug
+        - name
+        - category
+        - collection
+        - tagline
+        - description
+        - priceCents
+        - inventoryCount
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        category:
+          type: string
+        collection:
+          type: string
+        tagline:
+          type: string
+        description:
+          type: string
+        priceCents:
+          type: integer
+        inventoryCount:
+          type: integer
+        accentFrom:
+          type: string
+        accentTo:
+          type: string
+        promo:
+          $ref: '#/components/schemas/ProductPromotion'
+    ProductListPage:
+      type: object
+      required:
+        - items
+        - page
+        - pageSize
+        - totalItems
+        - totalPages
+        - hasPreviousPage
+        - hasNextPage
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductSummary'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+          const: 20
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+        hasPreviousPage:
+          type: boolean
+        hasNextPage:
+          type: boolean
+    OrderItem:
+      type: object
+      required:
+        - id
+        - productId
+        - productName
+        - quantity
+        - unitPriceCents
+        - lineTotalCents
+      properties:
+        id:
+          type: integer
+        productId:
+          type: integer
+        productName:
+          type: string
+        quantity:
+          type: integer
+        unitPriceCents:
+          type: integer
+        lineTotalCents:
+          type: integer
+    OrderSummary:
+      type: object
+      required:
+        - id
+        - orderNumber
+        - createdAt
+        - status
+        - subtotalCents
+      properties:
+        id:
+          type: integer
+        orderNumber:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - pending
+            - sold
+            - canceled
+        subtotalCents:
+          type: integer
+        cartItemCount:
+          type: integer
+        clientNotes:
+          type: string
+          nullable: true
+    OrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/OrderSummary'
+        - type: object
+          required:
+            - customerName
+            - customerEmail
+            - items
+          properties:
+            customerName:
+              type: string
+            customerEmail:
+              type: string
+              format: email
+            customerPhone:
+              type: string
+              nullable: true
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/OrderItem'
+    OrderListPage:
+      type: object
+      required:
+        - items
+        - page
+        - pageSize
+        - totalItems
+        - totalPages
+        - hasPreviousPage
+        - hasNextPage
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderSummary'
+        page:
+          type: integer
+        pageSize:
+          type: integer
+          const: 20
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer
+        hasPreviousPage:
+          type: boolean
+        hasNextPage:
+          type: boolean
+    OrderStatusUpdateRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - pending
+            - sold
+            - canceled
+    SalesSummaryPoint:
+      type: object
+      required:
+        - date
+        - soldOrderCount
+        - soldRevenueCents
+        - canceledOrderCount
+        - canceledRevenueCents
+      properties:
+        date:
+          type: string
+          format: date
+        soldOrderCount:
+          type: integer
+        soldRevenueCents:
+          type: integer
+        canceledOrderCount:
+          type: integer
+        canceledRevenueCents:
+          type: integer
+    SalesSummaryTotals:
+      type: object
+      required:
+        - soldOrderCount
+        - soldRevenueCents
+        - canceledOrderCount
+        - canceledRevenueCents
+      properties:
+        soldOrderCount:
+          type: integer
+        soldRevenueCents:
+          type: integer
+        canceledOrderCount:
+          type: integer
+        canceledRevenueCents:
+          type: integer
+    SalesSummaryResponse:
+      type: object
+      required:
+        - startDate
+        - endDate
+        - points
+        - totals
+      properties:
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/SalesSummaryPoint'
+        totals:
+          $ref: '#/components/schemas/SalesSummaryTotals'
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string

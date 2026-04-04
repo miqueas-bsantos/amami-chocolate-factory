@@ -27,7 +27,7 @@ function renderRoutes(value, initialEntries = ["/admin"]) {
       <MemoryRouter initialEntries={initialEntries}>
         <Routes>
           <Route element={<RequireAdminRoute />}>
-            <Route element={<div>Admin home</div>} path="/admin" />
+            <Route element={<div>Admin orders</div>} path="/admin/orders" />
           </Route>
           <Route element={<RequireAdminRoute mode="guest" />}>
             <Route element={<div>Admin login</div>} path="/admin/login" />
@@ -55,6 +55,6 @@ describe("RequireAdminRoute", () => {
       ["/admin/login"]
     );
 
-    expect(screen.getByText("Admin home")).toBeTruthy();
+    expect(screen.getByText("Admin orders")).toBeTruthy();
   });
 });

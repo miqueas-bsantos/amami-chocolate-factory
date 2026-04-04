@@ -7,6 +7,8 @@ import { addCartItem, fetchProduct, submitOrder } from "./api";
 import AdminHomePage from "./admin/AdminHomePage";
 import AdminLayout from "./admin/AdminLayout";
 import AdminLoginPage from "./admin/AdminLoginPage";
+import AdminOrdersPage from "./admin/AdminOrdersPage";
+import AdminProductsPage from "./admin/AdminProductsPage";
 import ForgotPasswordPage from "./admin/ForgotPasswordPage";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAdminRoute } from "./auth/RequireAdminRoute";
@@ -566,6 +568,8 @@ function AppRoutes() {
       <Route element={<RequireAdminRoute />} path="/admin">
         <Route element={<AdminLayout />}>
           <Route element={<AdminHomePage />} index />
+          <Route element={<AdminOrdersPage />} path="orders" />
+          <Route element={<AdminProductsPage />} path="products" />
         </Route>
       </Route>
     </Routes>

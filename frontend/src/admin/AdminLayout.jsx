@@ -1,13 +1,14 @@
 import AppBar from "@mui/material/AppBar";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Container from "@mui/material/Container";
+import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import { Outlet, useNavigate } from "react-router-dom";
 
 import { useAdminAuth } from "../auth/AuthProvider";
+import ManagerSidebar from "./components/ManagerSidebar";
 
 
 export default function AdminLayout() {
@@ -41,9 +42,12 @@ export default function AdminLayout() {
         </Toolbar>
       </AppBar>
 
-      <Container maxWidth="lg" sx={{ pb: 6 }}>
-        <Outlet />
-      </Container>
+      <Box sx={{ display: "grid", gap: 3, gridTemplateColumns: { lg: "260px minmax(0, 1fr)", xs: "1fr" }, mx: "auto", maxWidth: 1400, pb: 6, px: { md: 4, xs: 2 }, pt: 3 }}>
+        <ManagerSidebar />
+        <Paper elevation={0} sx={{ borderRadius: 0, minHeight: 640, p: { md: 4, xs: 2.5 } }}>
+          <Outlet />
+        </Paper>
+      </Box>
     </Box>
   );
 }

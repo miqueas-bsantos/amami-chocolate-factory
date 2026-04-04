@@ -37,7 +37,7 @@ export function RequireAdminRoute({ mode = "protected" }) {
 
   if (mode === "guest") {
     if (status === "authenticated") {
-      return <Navigate replace to="/admin" />;
+      return <Navigate replace to="/admin/orders" />;
     }
 
     return <Outlet />;

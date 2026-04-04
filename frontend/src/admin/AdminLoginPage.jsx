@@ -14,7 +14,7 @@ import { useAdminAuth } from "../auth/AuthProvider";
 
 function resolveDestination(from) {
   if (!from) {
-    return "/admin";
+    return "/admin/orders";
   }
 
   return `${from.pathname ?? "/admin"}${from.search ?? ""}${from.hash ?? ""}`;

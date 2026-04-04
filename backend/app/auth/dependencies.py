@@ -31,6 +31,16 @@ def _display_name(claims: dict[str, Any]) -> str:
     return "Admin"
 
 
+def _validate_access_token_claims(claims: dict[str, Any], settings) -> None:
+    token_use = claims.get("token_use")
+    if token_use and token_use != "access":
+        raise InvalidTokenError("Token is not an access token.")
+
+    audience = claims.get("client_id") or claims.get("aud")
+    if audience != settings.user_pool_client_id:
+        raise InvalidTokenError("Token was not issued for this application.")
+
+
 def _decode_access_token(token: str, settings) -> dict[str, Any]:
     header = jwt.get_unverified_header(token)
     kid = header.get("kid")
@@ -38,13 +48,15 @@ def _decode_access_token(token: str, settings) -> dict[str, Any]:
         raise InvalidTokenError("Token is missing a key identifier.")
 
     signing_key = get_signing_key(settings, kid)
-    return jwt.decode(
+    claims = jwt.decode(
         token,
         signing_key,
         algorithms=["RS256"],
-        audience=settings.user_pool_client_id,
         issuer=settings.issuer,
+        options={"verify_aud": False},
     )
+    _validate_access_token_claims(claims, settings)
+    return claims
 
 
 def require_admin_identity(
