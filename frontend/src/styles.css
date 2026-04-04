@@ -33,6 +33,17 @@ body {
   min-width: 320px;
 }
 
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -4;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(255, 244, 238, 0.55), transparent 28%),
+    linear-gradient(180deg, rgba(255, 248, 243, 0.22), rgba(255, 253, 249, 0.6));
+  pointer-events: none;
+}
+
 a,
 button {
   color: inherit;
@@ -52,6 +63,38 @@ img {
 
 #root {
   min-height: 100vh;
+}
+
+.storefront-shell {
+  position: relative;
+  min-height: 100vh;
+  isolation: isolate;
+}
+
+.storefront-shell__video,
+.storefront-shell__veil {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.storefront-shell__video {
+  z-index: -3;
+  object-fit: cover;
+}
+
+.storefront-shell__veil {
+  z-index: -2;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 242, 0.28) 0%, rgba(255, 252, 248, 0.74) 100%),
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.12), transparent 24%);
+}
+
+.storefront-shell__content {
+  position: relative;
+  z-index: 1;
 }
 
 .global-loading-indicator {
@@ -794,6 +837,10 @@ img {
 @media (max-width: 640px) {
   .page-shell {
     padding-inline: 14px;
+  }
+
+  .storefront-shell__video {
+    object-position: 56% center;
   }
 
   .hero-copy,
