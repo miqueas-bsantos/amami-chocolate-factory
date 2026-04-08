@@ -161,6 +161,15 @@ img {
   gap: 20px;
 }
 
+.site-nav-toggle {
+  display: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
 .site-nav a,
 .header-cta {
   text-decoration: none;
@@ -311,17 +320,30 @@ img {
 
 @media (max-width: 1080px) {
   .site-header {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr auto;
     border-radius: 28px;
   }
 
   .site-nav {
+    grid-column: 1 / -1;
+    display: none;
     justify-content: flex-start;
     flex-wrap: wrap;
   }
 
+  .site-nav--open {
+    display: inline-flex;
+  }
+
+  .site-nav-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
   .header-search {
     grid-template-columns: 1fr;
+    grid-column: 1 / -1;
   }
 }
 

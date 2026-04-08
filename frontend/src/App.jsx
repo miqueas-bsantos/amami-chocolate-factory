@@ -8,12 +8,12 @@ import AdminHomePage from "./admin/AdminHomePage";
 import AdminLayout from "./admin/AdminLayout";
 import AdminLoginPage from "./admin/AdminLoginPage";
 import AdminOrdersPage from "./admin/AdminOrdersPage";
+import AdminPromotionsPage from "./admin/AdminPromotionsPage";
 import AdminProductsPage from "./admin/AdminProductsPage";
 import ForgotPasswordPage from "./admin/ForgotPasswordPage";
 import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAdminRoute } from "./auth/RequireAdminRoute";
 import { AppButton } from "./components/AppButton";
-import FeaturedProduct from "./components/FeaturedProduct";
 import Header from "./components/Header";
 import HeroSection from "./components/HeroSection";
 import ProductCard from "./components/ProductCard";
@@ -119,7 +119,6 @@ function HomePage() {
   const { addItem, itemCount } = useCart();
   const {
     hero,
-    featuredProduct,
     promotions,
     sections,
     hasMore,
@@ -167,7 +166,7 @@ function HomePage() {
     navigate(`/products/${slug}`);
   }
 
-  const hasInitialContent = hero && featuredProduct;
+  const hasInitialContent = Boolean(hero);
 
   return (
     <div className="page-shell">
@@ -181,16 +180,6 @@ function HomePage() {
         <main className="homepage">
           <HeroSection hero={hero} />
 
-          <section className="collections-intro" id="collections">
-            <div>
-              <p className="eyebrow">Curated Collections</p>
-              <h2>Scroll through celebration cakes, macarons, and plated dessert edits.</h2>
-            </div>
-            <AppButton className="button button--ghost" href="#shop" tone="ghost">
-              Jump to products
-            </AppButton>
-          </section>
-
           <div className="promotion-strip">
             {promotions.map((promotion) => (
               <PromotionBanner
@@ -201,18 +190,12 @@ function HomePage() {
             ))}
           </div>
 
-          <FeaturedProduct
-            onAddToCart={handleAddToCart}
-            onViewDetails={handleViewDetails}
-            product={featuredProduct}
-          />
-
           <section className="product-sections" id="shop">
             {sections.map((section, sectionIndex) => (
               <section className="product-section" id={section.id} key={section.id}>
                 <div className="section-header">
                   <div>
-                    <p className="eyebrow">Section {sectionIndex + 1}</p>
+                    {/* <p className="eyebrow">Section {sectionIndex + 1}</p> */}
                     <h2>{section.title}</h2>
                     <p>{section.description}</p>
                   </div>
@@ -225,7 +208,7 @@ function HomePage() {
                   {section.products.map((product, productIndex) => (
                     <ProductCard
                       key={product.id}
-                      emphasis={productIndex % 5 === 0 ? "hero" : productIndex % 3 === 0 ? "wide" : "standard"}
+                      emphasis="standard"
                       onAddToCart={handleAddToCart}
                       onViewDetails={handleViewDetails}
                       product={product}
@@ -577,6 +560,7 @@ function AppRoutes() {
         <Route element={<AdminLayout />}>
           <Route element={<AdminHomePage />} index />
           <Route element={<AdminOrdersPage />} path="orders" />
+          <Route element={<AdminPromotionsPage />} path="promotions" />
           <Route element={<AdminProductsPage />} path="products" />
         </Route>
       </Route>

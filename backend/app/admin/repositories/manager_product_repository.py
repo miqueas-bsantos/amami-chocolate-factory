@@ -9,6 +9,7 @@ from ...database import (
     get_manager_product_detail,
     get_manager_products,
     reorder_product_images,
+    set_single_hero_product,
     update_manager_product,
     update_product_image_primary,
 )
@@ -67,3 +68,7 @@ def reorder_images(connection: sqlite3.Connection, product_id: int, image_ids: l
 
 def remove_product_image(connection: sqlite3.Connection, product_id: int, image_id: int) -> dict[str, object] | None:
     return delete_product_image(connection, product_id, image_id)
+
+
+def set_product_hero(connection: sqlite3.Connection, product_id: int) -> dict[str, int | bool | None] | None:
+    return set_single_hero_product(connection, product_id)

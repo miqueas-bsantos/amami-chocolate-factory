@@ -2,7 +2,7 @@ import { AppButton, AppSurfaceButton } from "./AppButton";
 import { selectProductImageVariant } from "../image/selectProductImageVariant";
 
 
-export default function ProductCard({ product, emphasis, onAddToCart, onViewDetails }) {
+export default function ProductCard({ product, emphasis = "standard", onAddToCart, onViewDetails }) {
   const imageUrl = selectProductImageVariant(product.image_variants, "homepage-card", product.image_url);
 
   return (

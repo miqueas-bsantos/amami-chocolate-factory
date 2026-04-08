@@ -25,10 +25,13 @@ export const emptyProductForm = {
 };
 
 
-export default function ProductEditorForm({ form, isSaving, mode, onChange, onReset, onSubmit }) {
+export default function ProductEditorForm({ form, isHero = false, isSaving, mode, onChange, onReset, onSubmit }) {
   return (
     <Stack component="form" onSubmit={onSubmit} spacing={2.5}>
-      <Typography variant="h5">{mode === "edit" ? "Edit product" : "Register a product"}</Typography>
+      <Stack direction="row" spacing={1.2} sx={{ alignItems: "center" }}>
+        <Typography variant="h5">{mode === "edit" ? "Edit product" : "Register a product"}</Typography>
+        {isHero ? <Typography color="warning.main" variant="body2">Current hero product</Typography> : null}
+      </Stack>
       <Grid container spacing={2}>
         <Grid item md={6} xs={12}>
           <TextField fullWidth label="Name" name="name" onChange={onChange} required value={form.name} />

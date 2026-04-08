@@ -11,6 +11,7 @@ export default function Header({ cartCount }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [isFocused, setIsFocused] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const liveQuery = useMemo(() => {
     const trimmed = query.trim();
@@ -23,6 +24,7 @@ export default function Header({ cartCount }) {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     setQuery(params.get("q") ?? "");
+    setIsMenuOpen(false);
   }, [location.pathname, location.search]);
 
   function handleSubmit(event) {
@@ -50,9 +52,18 @@ export default function Header({ cartCount }) {
         </span>
       </Link>
 
-      <nav className="site-nav" aria-label="Primary">
+      <button
+        aria-expanded={isMenuOpen}
+        aria-label="Toggle menu"
+        className="site-nav-toggle"
+        onClick={() => setIsMenuOpen((open) => !open)}
+        type="button"
+      >
+        Menu
+      </button>
+
+      <nav className={`site-nav ${isMenuOpen ? "site-nav--open" : ""}`.trim()} aria-label="Primary">
         <a href="/#collections">Collections</a>
-        <a href="/#featured">Featured</a>
         <a href="/#shop">Shop</a>
         <Link to="/admin/login">Admin Login</Link>
       </nav>

@@ -1,0 +1,308 @@
+openapi: 3.1.0
+info:
+  title: Promotion and Homepage Composition API
+  version: 0.1.0
+  description: Contract additions for admin promotion management, hero-product action, and homepage section composition.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /api/admin/promotions:
+    get:
+      summary: List promotions
+      description: Returns all manager-visible promotions for the Promotion workspace.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Promotions returned successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Promotion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      summary: Create promotion
+      description: Creates a promotion from manager-provided campaign fields.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromotionWriteRequest'
+      responses:
+        '201':
+          description: Promotion created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Promotion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/admin/promotions/{promotionId}:
+    patch:
+      summary: Update promotion
+      description: Updates editable promotion fields including active state.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: promotionId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromotionWriteRequest'
+      responses:
+        '200':
+          description: Promotion updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Promotion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      summary: Delete promotion
+      description: Deletes a promotion only when no related products are linked.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: promotionId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '204':
+          description: Promotion deleted successfully.
+        '400':
+          description: Deletion blocked due to linked products.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/admin/products/{productId}/hero:
+    post:
+      summary: Set product as hero
+      description: Marks the selected product as hero and clears hero state from any previously active hero product.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: productId
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Hero assignment updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeroAssignmentResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/homepage:
+    get:
+      summary: Get homepage payload
+      description: Returns hero, promotions, and sectioned products including Best Sellers, Celebration Favourites, and More Products.
+      parameters:
+        - in: query
+          name: page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: page_size
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 12
+            default: 4
+      responses:
+        '200':
+          description: Homepage payload returned successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomepagePayload'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Request is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, invalid, or expired bearer token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Authenticated user lacks manager/admin authorization.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Requested entity was not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    PromotionWriteRequest:
+      type: object
+      required:
+        - title
+        - eyebrow
+        - description
+        - cta_label
+        - target_slug
+        - accent_from
+        - accent_to
+      properties:
+        title:
+          type: string
+        eyebrow:
+          type: string
+        description:
+          type: string
+        cta_label:
+          type: string
+        target_slug:
+          type: string
+        accent_from:
+          type: string
+        accent_to:
+          type: string
+        is_active:
+          type: boolean
+          default: true
+    Promotion:
+      allOf:
+        - $ref: '#/components/schemas/PromotionWriteRequest'
+        - type: object
+          required: [id, is_active]
+          properties:
+            id:
+              type: integer
+    HeroAssignmentResponse:
+      type: object
+      required: [product_id, is_hero, replaced_product_id]
+      properties:
+        product_id:
+          type: integer
+        is_hero:
+          type: boolean
+        replaced_product_id:
+          type: integer
+          nullable: true
+    ProductCard:
+      type: object
+      required: [id, slug, name, price_cents, image_url]
+      properties:
+        id:
+          type: integer
+        slug:
+          type: string
+        name:
+          type: string
+        price_cents:
+          type: integer
+        image_url:
+          type: string
+        card_class:
+          type: string
+          enum: [product-card--standard]
+    CatalogSection:
+      type: object
+      required: [id, title, description, products]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          enum: [Best Sellers, Celebration Favourites, More Products]
+        description:
+          type: string
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductCard'
+    HomepagePayload:
+      type: object
+      required: [brand_name, hero, promotions, sections, has_more]
+      properties:
+        brand_name:
+          type: string
+        hero:
+          type: object
+          additionalProperties: true
+        promotions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Promotion'
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogSection'
+        next_page:
+          type: integer
+          nullable: true
+        has_more:
+          type: boolean
+    ErrorResponse:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string

@@ -52,10 +52,15 @@ def test_homepage_payload_contains_sections_and_featured_product():
     assert data["brand_name"] == "Amami Chocolate Factory"
     assert data["featured_product"]["slug"] == "rose-cloud-cake"
     assert data["hero"]["image_variants"]["fallback_url"]
-    assert len(data["sections"]) == 1
-    assert len(data["sections"][0]["products"]) == 4
+    assert len(data["sections"]) == 3
+    assert [section["title"] for section in data["sections"]] == [
+        "Best Sellers",
+        "Celebration Favourites",
+        "More Products",
+    ]
+    assert all(section["title"] != "Afternoon Indulgence" for section in data["sections"])
     assert data["sections"][0]["products"][0]["image_variants"]["fallback_url"]
-    assert data["has_more"] is True
+    assert data["has_more"] is False
 
 
 def test_products_endpoint_paginates_results():

@@ -12,6 +12,7 @@ from ..repositories.manager_product_repository import (
     list_manager_products,
     remove_product_image,
     reorder_images,
+    set_product_hero,
     set_product_image_primary,
     update_product,
 )
@@ -121,3 +122,10 @@ def delete_product_image_asset_entry(connection, *, product_id: int, image_id: i
     if product is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product image not found.")
     return product
+
+
+def assign_product_hero(connection, *, product_id: int) -> dict[str, int | bool | None]:
+    hero_assignment = set_product_hero(connection, product_id)
+    if hero_assignment is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product not found.")
+    return hero_assignment

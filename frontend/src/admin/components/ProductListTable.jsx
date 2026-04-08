@@ -12,7 +12,7 @@ import { toCurrencyLabel } from "../../api";
 import { selectProductImageVariant } from "../../image/selectProductImageVariant";
 
 
-export default function ProductListTable({ items, onEdit }) {
+export default function ProductListTable({ items, onEdit, onSetHero }) {
   return (
     <Table size="small" sx={{ borderRadius: 0 }}>
       <TableHead>
@@ -37,7 +37,10 @@ export default function ProductListTable({ items, onEdit }) {
                   sx={{ display: "block", flexShrink: 0, height: 56, objectFit: "cover", width: 56 }}
                 />
                 <Stack spacing={0.5}>
-                  <strong>{product.name}</strong>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                    <strong>{product.name}</strong>
+                    {product.is_hero ? <Chip color="warning" label="Hero" size="small" /> : null}
+                  </Stack>
                   <span>{product.tagline}</span>
                 </Stack>
               </Stack>
@@ -49,6 +52,9 @@ export default function ProductListTable({ items, onEdit }) {
               {product.promo?.is_active ? <Chip label={product.promo.badge_text || "Promo"} size="small" /> : "-"}
             </TableCell>
             <TableCell align="right">
+              <Button onClick={() => onSetHero(product.id)} size="small" variant="text">
+                {product.is_hero ? "Hero Active" : "Set as Hero"}
+              </Button>
               <Button onClick={() => onEdit(product)} size="small" variant="text">
                 Edit
               </Button>

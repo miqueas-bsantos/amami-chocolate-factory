@@ -10,6 +10,7 @@ from ...database import MANAGER_PAGE_SIZE, get_connection
 from ...search.interface.routes.admin_products import search_manager_products_page
 from ..models.admin_identity import AdminIdentityResponse
 from ..models.manager_product import (
+    HeroAssignmentResponse,
     ManagerProductDetailResponse,
     ManagerProductsPageResponse,
     ManagerProductWriteRequest,
@@ -18,6 +19,7 @@ from ..models.manager_product import (
     ProductImageUpdateRequest,
 )
 from ..services.manager_product_service import (
+    assign_product_hero,
     create_product_detail,
     delete_product_image_asset_entry,
     get_product_detail,
@@ -115,3 +117,12 @@ def remove_product_image_route(
     _: AdminIdentityResponse = Depends(require_admin_identity),
 ) -> ManagerProductDetailResponse:
     return ManagerProductDetailResponse(**delete_product_image_asset_entry(connection, product_id=product_id, image_id=image_id))
+
+
+@router.post("/products/{product_id}/hero", response_model=HeroAssignmentResponse)
+def post_product_hero_route(
+    product_id: int,
+    connection: sqlite3.Connection = Depends(get_connection),
+    _: AdminIdentityResponse = Depends(require_admin_identity),
+) -> HeroAssignmentResponse:
+    return HeroAssignmentResponse(**assign_product_hero(connection, product_id=product_id))

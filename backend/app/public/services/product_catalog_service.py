@@ -40,18 +40,18 @@ def section_title(page: int) -> str:
     titles = {
         1: "Best Sellers",
         2: "Celebration Favourites",
-        3: "Afternoon Indulgence",
+        3: "More Products",
     }
-    return titles.get(page, f"Bakery Edit {page}")
+    return titles.get(page, f"")
 
 
 def section_description(page: int) -> str:
     descriptions = {
         1: "Start with the products customers reach for first.",
         2: "Layered cakes and pastries selected for gifting and milestone moments.",
-        3: "Lighter pastries and plated desserts designed for lingering browsing.",
+        3: "Everything else from today's menu in one section.",
     }
-    return descriptions.get(page, "A curated continuation of the Amami collection.")
+    return descriptions.get(page, "")
 
 
 def build_product_page(connection: sqlite3.Connection, page: int, page_size: int) -> ProductPagePayload:

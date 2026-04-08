@@ -177,6 +177,8 @@ def _product_summary_from_row(connection: sqlite3.Connection, row: sqlite3.Row) 
         "description": row["description"],
         "price_cents": row["price_cents"],
         "inventory_count": row["inventory_count"],
+        "is_featured": bool(row["is_featured"]),
+        "is_hero": bool(row["is_hero"]),
         "accent_from": row["accent_from"],
         "accent_to": row["accent_to"],
         "primary_image_url": row["primary_image_url"] or row["image_url"],
@@ -241,6 +243,15 @@ def create_db_and_tables() -> None:
                 is_active INTEGER NOT NULL DEFAULT 1
             );
 
+            CREATE TABLE IF NOT EXISTS promotion_products (
+                promotion_id INTEGER NOT NULL,
+                product_id INTEGER NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (promotion_id, product_id),
+                FOREIGN KEY (promotion_id) REFERENCES promotions(id),
+                FOREIGN KEY (product_id) REFERENCES products(id)
+            );
+
             CREATE TABLE IF NOT EXISTS orders (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 order_number TEXT NOT NULL UNIQUE,
@@ -295,6 +306,8 @@ def create_db_and_tables() -> None:
 
             CREATE INDEX IF NOT EXISTS idx_product_images_product_id ON product_images(product_id);
             CREATE INDEX IF NOT EXISTS idx_product_image_variants_image_id ON product_image_variants(image_id);
+            CREATE INDEX IF NOT EXISTS idx_promotion_products_promotion_id ON promotion_products(promotion_id);
+            CREATE INDEX IF NOT EXISTS idx_promotion_products_product_id ON promotion_products(product_id);
             CREATE INDEX IF NOT EXISTS idx_orders_created_at ON orders(created_at);
             """
         )
@@ -328,6 +341,144 @@ def create_db_and_tables() -> None:
             """
         )
         connection.commit()
+
+
+def _promotion_from_row(row: sqlite3.Row) -> dict[str, object]:
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "eyebrow": row["eyebrow"],
+        "description": row["description"],
+        "cta_label": row["cta_label"],
+        "target_slug": row["target_slug"],
+        "accent_from": row["accent_from"],
+        "accent_to": row["accent_to"],
+        "is_active": bool(row["is_active"]),
+    }
+
+
+def list_promotions(connection: sqlite3.Connection) -> list[dict[str, object]]:
+    rows = connection.execute(
+        """
+        SELECT id, title, eyebrow, description, cta_label, target_slug, accent_from, accent_to, is_active
+        FROM promotions
+        ORDER BY id DESC
+        """
+    ).fetchall()
+    return [_promotion_from_row(row) for row in rows]
+
+
+def get_promotion(connection: sqlite3.Connection, promotion_id: int) -> dict[str, object] | None:
+    row = connection.execute(
+        """
+        SELECT id, title, eyebrow, description, cta_label, target_slug, accent_from, accent_to, is_active
+        FROM promotions
+        WHERE id = ?
+        LIMIT 1
+        """,
+        (promotion_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return _promotion_from_row(row)
+
+
+def create_promotion(connection: sqlite3.Connection, payload: dict[str, object]) -> dict[str, object]:
+    with connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO promotions (title, eyebrow, description, cta_label, target_slug, accent_from, accent_to, is_active)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                payload["title"],
+                payload["eyebrow"],
+                payload["description"],
+                payload["cta_label"],
+                payload["target_slug"],
+                payload["accent_from"],
+                payload["accent_to"],
+                int(bool(payload.get("is_active", True))),
+            ),
+        )
+    return get_promotion(connection, cursor.lastrowid)
+
+
+def update_promotion(connection: sqlite3.Connection, promotion_id: int, payload: dict[str, object]) -> dict[str, object] | None:
+    if get_promotion(connection, promotion_id) is None:
+        return None
+    with connection:
+        connection.execute(
+            """
+            UPDATE promotions
+            SET title = ?,
+                eyebrow = ?,
+                description = ?,
+                cta_label = ?,
+                target_slug = ?,
+                accent_from = ?,
+                accent_to = ?,
+                is_active = ?
+            WHERE id = ?
+            """,
+            (
+                payload["title"],
+                payload["eyebrow"],
+                payload["description"],
+                payload["cta_label"],
+                payload["target_slug"],
+                payload["accent_from"],
+                payload["accent_to"],
+                int(bool(payload.get("is_active", True))),
+                promotion_id,
+            ),
+        )
+    return get_promotion(connection, promotion_id)
+
+
+def has_promotion_product_links(connection: sqlite3.Connection, promotion_id: int) -> bool:
+    row = connection.execute(
+        "SELECT COUNT(*) AS total FROM promotion_products WHERE promotion_id = ?",
+        (promotion_id,),
+    ).fetchone()
+    return bool(row and row["total"] > 0)
+
+
+def delete_promotion(connection: sqlite3.Connection, promotion_id: int) -> bool:
+    with connection:
+        result = connection.execute("DELETE FROM promotions WHERE id = ?", (promotion_id,))
+    return result.rowcount > 0
+
+
+def set_single_hero_product(connection: sqlite3.Connection, product_id: int) -> dict[str, int | bool | None] | None:
+    product_row = connection.execute("SELECT id FROM products WHERE id = ? LIMIT 1", (product_id,)).fetchone()
+    if product_row is None:
+        return None
+    replaced = connection.execute("SELECT id FROM products WHERE is_hero = 1 LIMIT 1").fetchone()
+    with connection:
+        connection.execute("UPDATE products SET is_hero = 0 WHERE is_hero = 1")
+        connection.execute("UPDATE products SET is_hero = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (product_id,))
+    return {
+        "product_id": product_id,
+        "is_hero": True,
+        "replaced_product_id": replaced["id"] if replaced is not None and replaced["id"] != product_id else None,
+    }
+
+
+def list_best_seller_products(connection: sqlite3.Connection, limit: int = 12) -> list[sqlite3.Row]:
+    return connection.execute(
+        """
+        SELECT
+            p.*,
+            COALESCE(SUM(oi.quantity), 0) AS purchase_count
+        FROM products AS p
+        LEFT JOIN order_items AS oi ON oi.product_id = p.id
+        GROUP BY p.id
+        ORDER BY purchase_count DESC, p.id ASC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
 
 
 def get_manager_products(connection: sqlite3.Connection, page: int, page_size: int = MANAGER_PAGE_SIZE) -> dict[str, object]:

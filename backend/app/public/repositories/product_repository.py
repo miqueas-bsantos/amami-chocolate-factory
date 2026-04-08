@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import sqlite3
 
+from ...database import list_best_seller_products as db_list_best_seller_products
+
 
 def _product_image_variants(connection: sqlite3.Connection, image_id: int) -> list[sqlite3.Row]:
     return connection.execute(
@@ -83,6 +85,49 @@ def list_paginated_products(connection: sqlite3.Connection, page: int, page_size
     has_more = total > page * page_size
     next_page = page + 1 if has_more else None
     return products, has_more, next_page
+
+
+def list_best_selling_products(connection: sqlite3.Connection, limit: int = 8) -> list[sqlite3.Row]:
+    return db_list_best_seller_products(connection, limit=limit)
+
+
+def list_featured_products(connection: sqlite3.Connection, limit: int = 8) -> list[sqlite3.Row]:
+    return connection.execute(
+        """
+        SELECT *
+        FROM products
+        WHERE is_featured = 1
+        ORDER BY is_hero DESC, id ASC
+        LIMIT ?
+        """,
+        (limit,),
+    ).fetchall()
+
+
+def list_products_excluding_ids(connection: sqlite3.Connection, excluded_ids: set[int], limit: int = 12) -> list[sqlite3.Row]:
+    if not excluded_ids:
+        return connection.execute(
+            """
+            SELECT *
+            FROM products
+            ORDER BY is_hero DESC, is_featured DESC, id ASC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+
+    placeholders = ",".join("?" for _ in excluded_ids)
+    args = [*sorted(excluded_ids), limit]
+    return connection.execute(
+        f"""
+        SELECT *
+        FROM products
+        WHERE id NOT IN ({placeholders})
+        ORDER BY is_hero DESC, is_featured DESC, id ASC
+        LIMIT ?
+        """,
+        args,
+    ).fetchall()
 
 
 def get_product_by_slug(connection: sqlite3.Connection, product_slug: str) -> sqlite3.Row | None:

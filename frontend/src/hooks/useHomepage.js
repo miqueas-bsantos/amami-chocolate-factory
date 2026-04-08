@@ -5,7 +5,6 @@ import { fetchHomepage, fetchProductsPage } from "../api";
 
 export function useHomepage() {
   const [hero, setHero] = useState(null);
-  const [featuredProduct, setFeaturedProduct] = useState(null);
   const [promotions, setPromotions] = useState([]);
   const [sections, setSections] = useState([]);
   const [nextPage, setNextPage] = useState(null);
@@ -26,7 +25,6 @@ export function useHomepage() {
         }
 
         setHero(payload.hero);
-        setFeaturedProduct(payload.featured_product);
         setPromotions(payload.promotions);
         setSections(payload.sections);
         setNextPage(payload.next_page);
@@ -70,7 +68,6 @@ export function useHomepage() {
 
   return {
     hero,
-    featuredProduct,
     promotions,
     sections,
     nextPage,

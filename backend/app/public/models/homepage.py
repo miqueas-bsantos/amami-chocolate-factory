@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel
 
 from .product import ProductCard, ProductDetail, ProductImageVariantMap
@@ -35,10 +37,15 @@ class CatalogSection(BaseModel):
     products: list[ProductCard]
 
 
+class HomepageSectionAssignment(BaseModel):
+    section_key: Literal["best-sellers", "celebration-favourites", "more-products"]
+    products: list[ProductCard]
+
+
 class HomepagePayload(BaseModel):
     brand_name: str
     hero: HeroContent
-    featured_product: ProductDetail
+    featured_product: ProductDetail | None = None
     promotions: list[PromotionCard]
     sections: list[CatalogSection]
     next_page: int | None

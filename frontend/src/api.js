@@ -258,3 +258,49 @@ export function deleteManagerProductImage({ accessToken, onUnauthorized, product
     method: "DELETE",
   });
 }
+
+
+export function fetchManagerPromotions({ accessToken, onUnauthorized }) {
+  return managerRequest("/api/admin/promotions", {
+    accessToken,
+    onUnauthorized,
+  });
+}
+
+
+export function createManagerPromotion({ accessToken, onUnauthorized, payload }) {
+  return managerRequest("/api/admin/promotions", {
+    accessToken,
+    onUnauthorized,
+    method: "POST",
+    body: payload,
+  });
+}
+
+
+export function updateManagerPromotion({ accessToken, onUnauthorized, promotionId, payload }) {
+  return managerRequest(`/api/admin/promotions/${promotionId}`, {
+    accessToken,
+    onUnauthorized,
+    method: "PATCH",
+    body: payload,
+  });
+}
+
+
+export function deleteManagerPromotion({ accessToken, onUnauthorized, promotionId }) {
+  return managerRequest(`/api/admin/promotions/${promotionId}`, {
+    accessToken,
+    onUnauthorized,
+    method: "DELETE",
+  });
+}
+
+
+export function setManagerProductHero({ accessToken, onUnauthorized, productId }) {
+  return managerRequest(`/api/admin/products/${productId}/hero`, {
+    accessToken,
+    onUnauthorized,
+    method: "POST",
+  });
+}

@@ -76,6 +76,8 @@ class ManagerProductSummaryResponse(BaseModel):
     description: str
     price_cents: int
     inventory_count: int
+    is_featured: bool = False
+    is_hero: bool = False
     accent_from: str
     accent_to: str
     primary_image_url: str | None = None
@@ -98,3 +100,24 @@ class ManagerProductsPageResponse(BaseModel):
     has_previous_page: bool
     has_next_page: bool
     search_term: str | None = None
+
+
+class PromotionWriteRequest(BaseModel):
+    title: str
+    eyebrow: str
+    description: str
+    cta_label: str
+    target_slug: str
+    accent_from: str
+    accent_to: str
+    is_active: bool = True
+
+
+class PromotionResponse(PromotionWriteRequest):
+    id: int
+
+
+class HeroAssignmentResponse(BaseModel):
+    product_id: int
+    is_hero: bool
+    replaced_product_id: int | None = None

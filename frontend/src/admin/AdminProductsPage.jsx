@@ -10,6 +10,7 @@ import {
   fetchManagerProductDetail,
   fetchManagerProducts,
   reorderManagerProductImages,
+  setManagerProductHero,
   updateManagerProduct,
   updateManagerProductImage,
   uploadManagerProductImage,
@@ -234,6 +235,23 @@ export default function AdminProductsPage() {
     await refreshSelectedProduct(selectedProduct.id);
   }
 
+  async function handleSetHero(productId) {
+    try {
+      setError("");
+      await setManagerProductHero({
+        accessToken,
+        onUnauthorized: handleUnauthorized,
+        productId,
+      });
+      await loadProducts(page);
+      if (selectedProduct?.id) {
+        await refreshSelectedProduct(selectedProduct.id);
+      }
+    } catch (heroError) {
+      setError(heroError.message);
+    }
+  }
+
   const items = productsPage?.items ?? [];
 
   return (
@@ -250,14 +268,6 @@ export default function AdminProductsPage() {
         </Typography>
       </div>
 
-      <ManagerSearchField
-        label="Search products"
-        onChange={handleSearchChange}
-        onClear={handleSearchClear}
-        placeholder="Filter by name, slug, category, or collection"
-        value={searchTerm}
-      />
-
       {error ? <Alert severity="warning">{error}</Alert> : null}
       {submitError ? <Alert severity="error">{submitError}</Alert> : null}
 
@@ -266,6 +276,7 @@ export default function AdminProductsPage() {
           <Stack spacing={3}>
             <ProductEditorForm
               form={form}
+              isHero={Boolean(selectedProduct?.is_hero)}
               isSaving={isSaving}
               mode={selectedProduct ? "edit" : "create"}
               onChange={handleChange}
@@ -282,12 +293,19 @@ export default function AdminProductsPage() {
               onUpload={handleImageUpload}
               selectedProductName={selectedProduct?.name}
             />
+          <ManagerSearchField
+            label="Search products"
+            onChange={handleSearchChange}
+            onClear={handleSearchClear}
+            placeholder="Filter by name, slug, category, or collection"
+            value={searchTerm}
+          />
           </Stack>
         </Grid>
         <Grid item lg={7} xs={12}>
           {items.length ? (
             <>
-              <ProductListTable items={items} onEdit={handleEdit} />
+              <ProductListTable items={items} onEdit={handleEdit} onSetHero={handleSetHero} />
               <ManagerPagination
                 hasNextPage={productsPage.has_next_page}
                 hasPreviousPage={productsPage.has_previous_page}
