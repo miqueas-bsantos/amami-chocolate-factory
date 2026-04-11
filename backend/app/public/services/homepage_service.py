@@ -42,7 +42,7 @@ def build_homepage_payload(connection: sqlite3.Connection, page: int, page_size:
             primary_cta_label="Order Now",
             secondary_cta_label="Browse Collection",
             primary_cta_target="#shop",
-            secondary_cta_target="#collections",
+            secondary_cta_target="#celebration-favourites",
             image_url=hero_product["image_url"],
             image_variants=get_product_image_variant_map(connection, hero_product["id"], hero_product["image_url"]),
             accent_from=hero_product["accent_from"],

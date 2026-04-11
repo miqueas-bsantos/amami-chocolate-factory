@@ -82,7 +82,7 @@ export default function Header({ cartCount }) {
           type="search"
           value={query}
         />
-        <button className="header-search__button" type="submit">Search</button>
+        {/* <button className="header-search__button" type="submit">Search</button> */}
 
         {showSuggestions ? (
           <div className="header-search__results" role="listbox">
