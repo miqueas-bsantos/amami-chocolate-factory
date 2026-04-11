@@ -4,12 +4,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { NavLink } from "react-router-dom";
 
-
-const navItems = [
-  { description: "Overview, status control, and sales activity", label: "Manager Orders", to: "/admin/orders" },
-  { description: "Create, inactivate, and remove campaign promotions", label: "Promotions", to: "/admin/promotions" },
-  { description: "Create, edit, promote, and upload images", label: "Manager Products", to: "/admin/products" },
-];
+import { managerDestinations } from "../managerNavigation";
 
 
 export default function ManagerSidebar() {
@@ -18,11 +13,11 @@ export default function ManagerSidebar() {
       <Typography sx={{ letterSpacing: "0.14em", mb: 2 }} variant="overline">
         Workspace
       </Typography>
-      <Stack direction={{ lg: "column", xs: "row" }} spacing={1.25}>
-        {navItems.map((item) => (
+      <Stack direction="column" spacing={1.25}>
+        {managerDestinations.map((item) => (
           <Box
             component={NavLink}
-            key={item.to}
+            key={item.path}
             sx={{
               "&.active": {
                 backgroundColor: "#2f1f24",
@@ -31,12 +26,11 @@ export default function ManagerSidebar() {
               borderRadius: 0,
               color: "text.primary",
               display: "block",
-              minWidth: { lg: "auto", xs: 210 },
               p: 2,
               textDecoration: "none",
               transition: "background-color 150ms ease, color 150ms ease",
             }}
-            to={item.to}
+            to={item.path}
           >
             <Typography fontWeight={700}>{item.label}</Typography>
             <Typography color="inherit" sx={{ opacity: 0.74 }} variant="body2">

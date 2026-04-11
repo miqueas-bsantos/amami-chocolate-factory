@@ -220,7 +220,7 @@ function HomePage() {
 
             {hasMore ? <div className="scroll-sentinel" ref={sentinelRef} /> : null}
             {isLoadingMore ? <p className="status-inline">Loading more pastries...</p> : null}
-            {!hasMore && sections.length ? <p className="status-inline">You have reached the end of today&apos;s menu.</p> : null}
+            {/* {!hasMore && sections.length ? <p className="status-inline">You have reached the end of today&apos;s menu.</p> : null} */}
           </section>
           {isCartPreviewVisible ? <CartPreview className={cartPreviewClassName} /> : null}
         </main>
