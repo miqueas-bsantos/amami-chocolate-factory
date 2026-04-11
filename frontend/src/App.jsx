@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Avatar from "@mui/material/Avatar";
 import CssBaseline from "@mui/material/CssBaseline";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
 import { ThemeProvider } from "@mui/material/styles";
 import { Route, Routes, useNavigate, useParams } from "react-router-dom";
+import AccountCircleRoundedIcon from "@mui/icons-material/AccountCircleRounded";
+import CategoryRoundedIcon from "@mui/icons-material/CategoryRounded";
+import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
+import LocalMallRoundedIcon from "@mui/icons-material/LocalMallRounded";
+import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
+import MoreHorizRoundedIcon from "@mui/icons-material/MoreHorizRounded";
+import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
+import ShoppingBagRoundedIcon from "@mui/icons-material/ShoppingBagRounded";
 
 import { addCartItem, fetchProduct, submitOrder } from "./api";
 import AdminHomePage from "./admin/AdminHomePage";
@@ -15,9 +26,6 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAdminRoute } from "./auth/RequireAdminRoute";
 import { AppButton } from "./components/AppButton";
 import Header from "./components/Header";
-import HeroSection from "./components/HeroSection";
-import ProductCard from "./components/ProductCard";
-import PromotionBanner from "./components/PromotionBanner";
 import { CartProvider, useCart } from "./hooks/useCart";
 import { selectProductImageVariant } from "./image/selectProductImageVariant";
 import GlobalLoadingIndicator from "./loading/GlobalLoadingIndicator";
@@ -114,6 +122,35 @@ function useTimedNotice(notice, clearNotice) {
 }
 
 
+function DiscoveryCard({ product, onAddToCart, onViewDetails }) {
+  const imageUrl = selectProductImageVariant(product.image_variants, "homepage-card", product.image_url);
+
+  return (
+    <article className="discovery-card">
+      <button className="discovery-card__image" onClick={() => onViewDetails(product.slug)} type="button">
+        <img alt={product.name} loading="lazy" src={imageUrl} />
+      </button>
+
+      <div className="discovery-card__meta">
+        <p>{product.name}</p>
+        <button aria-label={`More options for ${product.name}`} className="discovery-card__more" type="button">
+          <MoreHorizRoundedIcon fontSize="small" />
+        </button>
+      </div>
+
+      <div className="discovery-card__actions">
+        <AppButton className="button button--inline" onClick={() => onViewDetails(product.slug)} small tone="inline">
+          Details
+        </AppButton>
+        <AppButton className="button button--solid button--small" onClick={() => onAddToCart(product)} small>
+          Add
+        </AppButton>
+      </div>
+    </article>
+  );
+}
+
+
 function HomePage() {
   const navigate = useNavigate();
   const { addItem, itemCount } = useCart();
@@ -128,6 +165,8 @@ function HomePage() {
     loadMore,
   } = useHomepage();
   const [notice, setNotice] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [profileAnchor, setProfileAnchor] = useState(null);
   const sentinelRef = useRef(null);
   const { cartPreviewClassName, isCartPreviewVisible, showCartPreview } = useTransientCartPreview();
 
@@ -166,65 +205,170 @@ function HomePage() {
     navigate(`/products/${slug}`);
   }
 
+  function handleSearchSubmit(event) {
+    event.preventDefault();
+    const trimmedQuery = searchQuery.trim();
+    navigate(trimmedQuery ? `/search?q=${encodeURIComponent(trimmedQuery)}` : "/search");
+  }
+
+  const navItems = useMemo(
+    () => [
+      { label: "Home", href: "/", icon: <HomeRoundedIcon fontSize="small" /> },
+      { label: "Login", href: "/admin/login", icon: <LoginRoundedIcon fontSize="small" /> },
+      { label: "Cart", href: "/checkout", icon: <ShoppingBagRoundedIcon fontSize="small" /> },
+      { label: "Checkout", href: "/checkout", icon: <LocalMallRoundedIcon fontSize="small" /> },
+      { label: "Collections", href: "#collections", icon: <CategoryRoundedIcon fontSize="small" /> },
+      { label: "Shop", href: "#shop", icon: <AccountCircleRoundedIcon fontSize="small" /> },
+    ],
+    []
+  );
+
+  const allProducts = useMemo(
+    () => sections.flatMap((section) => section.products),
+    [sections]
+  );
+
+  const primaryProducts = useMemo(
+    () => allProducts.filter((_, index) => index % 3 !== 2),
+    [allProducts]
+  );
+
+  const extendedProducts = useMemo(
+    () => allProducts.filter((_, index) => index % 3 === 2),
+    [allProducts]
+  );
+
+  const collectionLinks = useMemo(
+    () => sections.map((section) => ({ id: section.id, title: section.title })),
+    [sections]
+  );
+
   const hasInitialContent = Boolean(hero);
 
   return (
     <div className="page-shell">
-      <Header cartCount={itemCount} />
+      <div className="discovery-layout" id="collections">
+        <aside className="discovery-sidebar">
+          <a className="discovery-brand" href="/">
+            <span>AC</span>
+          </a>
+
+          <nav aria-label="Primary" className="discovery-nav">
+            {navItems.map((item) => (
+              <a className="discovery-nav__item" href={item.href} key={item.label}>
+                {item.icon}
+                <span>{item.label}</span>
+              </a>
+            ))}
+          </nav>
+        </aside>
+
+        <main className="discovery-main" id="shop">
+          <header className="discovery-topbar">
+            <form className="discovery-search" onSubmit={handleSearchSubmit} role="search">
+              <SearchRoundedIcon fontSize="small" />
+              <input
+                aria-label="Pesquisar"
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Pesquisar"
+                type="search"
+                value={searchQuery}
+              />
+            </form>
+
+            <div className="discovery-profile">
+              <button
+                aria-controls={profileAnchor ? "profile-menu" : undefined}
+                aria-expanded={profileAnchor ? "true" : undefined}
+                aria-haspopup="true"
+                className="discovery-profile__trigger"
+                onClick={(event) => setProfileAnchor(event.currentTarget)}
+                type="button"
+              >
+                <Avatar sx={{ width: 34, height: 34 }}>A</Avatar>
+                <span>Profile</span>
+              </button>
+
+              <Menu
+                anchorEl={profileAnchor}
+                id="profile-menu"
+                onClose={() => setProfileAnchor(null)}
+                open={Boolean(profileAnchor)}
+              >
+                <MenuItem onClick={() => setProfileAnchor(null)}>My account</MenuItem>
+                <MenuItem onClick={() => setProfileAnchor(null)}>Saved ideas</MenuItem>
+                <MenuItem onClick={() => setProfileAnchor(null)}>Sign out</MenuItem>
+              </Menu>
+            </div>
+          </header>
+
+          <section className="discovery-collections">
+            {collectionLinks.map((collection) => (
+              <a href={`#${collection.id}`} key={collection.id}>{collection.title}</a>
+            ))}
+          </section>
+
+          <section className="discovery-feed">
+            <div className="discovery-column discovery-column--primary">
+              {promotions.map((promotion) => (
+                <button
+                  className="discovery-highlight"
+                  key={promotion.id}
+                  onClick={() => handleViewDetails(promotion.target_slug)}
+                  style={{
+                    background: `linear-gradient(135deg, ${promotion.accent_from}, ${promotion.accent_to})`,
+                  }}
+                  type="button"
+                >
+                  <p>{promotion.eyebrow || "Highlight"}</p>
+                  <h2>{promotion.title}</h2>
+                  <span>{promotion.cta_label || "Explore"}</span>
+                </button>
+              ))}
+
+              {sections.map((section) => (
+                <div className="discovery-section-label" id={section.id} key={section.id}>
+                  <h3>{section.title}</h3>
+                  <p>{section.description}</p>
+                </div>
+              ))}
+
+              <div className="discovery-masonry">
+                {primaryProducts.map((product) => (
+                  <DiscoveryCard
+                    key={`primary-${product.id}`}
+                    onAddToCart={handleAddToCart}
+                    onViewDetails={handleViewDetails}
+                    product={product}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <aside className="discovery-column discovery-column--extended">
+              <div className="discovery-masonry discovery-masonry--extended">
+                {extendedProducts.map((product) => (
+                  <DiscoveryCard
+                    key={`extended-${product.id}`}
+                    onAddToCart={handleAddToCart}
+                    onViewDetails={handleViewDetails}
+                    product={product}
+                  />
+                ))}
+              </div>
+            </aside>
+          </section>
+
+          {hasMore ? <div className="scroll-sentinel" ref={sentinelRef} /> : null}
+          {isLoadingMore ? <p className="status-inline">Loading more pastries...</p> : null}
+        </main>
+      </div>
+
       {notice ? <div className="toast-notice">{notice}</div> : null}
 
       {isLoading && !hasInitialContent ? <p className="status-panel">Loading the bakery floor...</p> : null}
       {error && !hasInitialContent ? <p className="status-panel">{error}</p> : null}
-
-      {hasInitialContent ? (
-        <main className="homepage">
-          <HeroSection hero={hero} />
-
-          <div className="promotion-strip">
-            {promotions.map((promotion) => (
-              <PromotionBanner
-                key={promotion.id}
-                onViewDetails={handleViewDetails}
-                promotion={promotion}
-              />
-            ))}
-          </div>
-
-          <section className="product-sections" id="shop">
-            {sections.map((section, sectionIndex) => (
-              <section className="product-section" id={section.id} key={section.id}>
-                <div className="section-header">
-                  <div>
-                    {/* <p className="eyebrow">Section {sectionIndex + 1}</p> */}
-                    <h2>{section.title}</h2>
-                    <p>{section.description}</p>
-                  </div>
-                  <AppButton className="button button--ghost" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} tone="ghost">
-                    Back to top
-                  </AppButton>
-                </div>
-
-                <div className="product-grid">
-                  {section.products.map((product, productIndex) => (
-                    <ProductCard
-                      key={product.id}
-                      emphasis="standard"
-                      onAddToCart={handleAddToCart}
-                      onViewDetails={handleViewDetails}
-                      product={product}
-                    />
-                  ))}
-                </div>
-              </section>
-            ))}
-
-            {hasMore ? <div className="scroll-sentinel" ref={sentinelRef} /> : null}
-            {isLoadingMore ? <p className="status-inline">Loading more pastries...</p> : null}
-            {/* {!hasMore && sections.length ? <p className="status-inline">You have reached the end of today&apos;s menu.</p> : null} */}
-          </section>
-          {isCartPreviewVisible ? <CartPreview className={cartPreviewClassName} /> : null}
-        </main>
-      ) : null}
+      {isCartPreviewVisible ? <CartPreview className={cartPreviewClassName} /> : null}
     </div>
   );
 }
