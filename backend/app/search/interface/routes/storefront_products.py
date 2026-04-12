@@ -11,7 +11,7 @@ from ...infrastructure.repositories.sqlite_product_search_repository import Sqli
 
 
 router = APIRouter()
-
+import time
 
 @router.get("/api/products/search", response_model=StorefrontProductSearchResponse)
 def search_products_route(

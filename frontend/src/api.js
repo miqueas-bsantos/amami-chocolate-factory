@@ -1,54 +1,10 @@
 export const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000";
 export const MANAGER_PAGE_SIZE = 20;
-const CACHE_PREFIX = "amami-cache";
-const CACHE_TTL_MS = 1000 * 60 * 10;
 
 import { authFetch, authUploadFetch } from "./auth/authFetch";
 import { trackApiRequest } from "./loading/requestActivity";
 
-function getCached(cacheKey) {
-  if (!cacheKey) {
-    return null;
-  }
-
-  const raw = window.localStorage.getItem(`${CACHE_PREFIX}:${cacheKey}`);
-  if (!raw) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(raw);
-    if (Date.now() - parsed.savedAt > CACHE_TTL_MS) {
-      window.localStorage.removeItem(`${CACHE_PREFIX}:${cacheKey}`);
-      return null;
-    }
-    return parsed.value;
-  } catch {
-    window.localStorage.removeItem(`${CACHE_PREFIX}:${cacheKey}`);
-    return null;
-  }
-}
-
-function setCached(cacheKey, value) {
-  if (!cacheKey) {
-    return;
-  }
-
-  window.localStorage.setItem(
-    `${CACHE_PREFIX}:${cacheKey}`,
-    JSON.stringify({ savedAt: Date.now(), value })
-  );
-}
-
-async function requestJson(path, options = {}, settings = {}) {
-  const { cacheKey, forceRefresh = false } = settings;
-
-  if (options.method === undefined && !forceRefresh) {
-    const cached = getCached(cacheKey);
-    if (cached) {
-      return cached;
-    }
-  }
+async function requestJson(path, options = {}) {
 
   return trackApiRequest(async () => {
     const response = await fetch(`${API_BASE}${path}`, {
@@ -63,10 +19,6 @@ async function requestJson(path, options = {}, settings = {}) {
     const data = rawText ? JSON.parse(rawText) : null;
     if (!response.ok) {
       throw new Error(data.detail ?? "Request failed");
-    }
-
-    if (options.method === undefined) {
-      setCached(cacheKey, data);
     }
 
     return data;
@@ -89,20 +41,20 @@ export function toCurrencyLabel(priceCents) {
 }
 
 export function fetchHomepage() {
-  return requestJson("/api/homepage?page=1&page_size=4", {}, { cacheKey: "homepage:1" });
+  return requestJson("/api/homepage?page=1&page_size=4");
 }
 
 export function fetchProductsPage(page) {
-  return requestJson(`/api/products?page=${page}&page_size=4`, {}, { cacheKey: `products:${page}` });
+  return requestJson(`/api/products?page=${page}&page_size=4`);
 }
 
 export function fetchProduct(slug) {
-  return requestJson(`/api/products/${slug}`, {}, { cacheKey: `product:${slug}` });
+  return requestJson(`/api/products/${slug}`);
 }
 
 export function fetchProductSearch(query) {
   const search = query.trim();
-  return requestJson(`/api/products/search?q=${encodeURIComponent(search)}`, {}, { cacheKey: `product-search:${search.toLowerCase()}` });
+  return requestJson(`/api/products/search?q=${encodeURIComponent(search)}`);
 }
 
 export function addCartItem(productId, quantity = 1) {
@@ -111,8 +63,7 @@ export function addCartItem(productId, quantity = 1) {
     {
       method: "POST",
       body: JSON.stringify({ product_id: productId, quantity }),
-    },
-    {}
+    }
   );
 }
 
@@ -122,8 +73,7 @@ export function submitOrder(payload) {
     {
       method: "POST",
       body: JSON.stringify(payload),
-    },
-    {}
+    }
   );
 }
 

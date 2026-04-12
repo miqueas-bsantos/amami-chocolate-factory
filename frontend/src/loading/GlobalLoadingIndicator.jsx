@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { useApiRequestCount } from "./requestActivity";
 
 
 export default function GlobalLoadingIndicator() {
   const activeRequestCount = useApiRequestCount();
+  const location = useLocation();
   const [isVisible, setIsVisible] = useState(false);
+  const isHomePage = location.pathname === "/";
 
   useEffect(() => {
     if (!activeRequestCount) {
@@ -17,7 +20,7 @@ export default function GlobalLoadingIndicator() {
     return () => window.clearTimeout(timeout);
   }, [activeRequestCount]);
 
-  if (!isVisible || !activeRequestCount) {
+  if (isHomePage || !isVisible || !activeRequestCount) {
     return null;
   }
 

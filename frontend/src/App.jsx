@@ -10,7 +10,6 @@ import CategoryRoundedIcon from "@mui/icons-material/CategoryRounded";
 import HomeRoundedIcon from "@mui/icons-material/HomeRounded";
 import LocalMallRoundedIcon from "@mui/icons-material/LocalMallRounded";
 import LoginRoundedIcon from "@mui/icons-material/LoginRounded";
-import MoreHorizRoundedIcon from "@mui/icons-material/MoreHorizRounded";
 import SearchRoundedIcon from "@mui/icons-material/SearchRounded";
 import ShoppingBagRoundedIcon from "@mui/icons-material/ShoppingBagRounded";
 
@@ -32,6 +31,7 @@ import GlobalLoadingIndicator from "./loading/GlobalLoadingIndicator";
 import SearchResultsPage from "./search/SearchResultsPage";
 import { useHomepage } from "./hooks/useHomepage";
 import { appTheme } from "./theme";
+import { useProductSearch } from "./search/useProductSearch";
 
 
 function CartPreview({ className = "" }) {
@@ -129,19 +129,13 @@ function DiscoveryCard({ product, onAddToCart, onViewDetails }) {
     <article className="discovery-card">
       <button className="discovery-card__image" onClick={() => onViewDetails(product.slug)} type="button">
         <img alt={product.name} loading="lazy" src={imageUrl} />
+        <div className="discovery-card__overlay">
+          <p>{product.tagline || product.description || "Handcrafted chocolate creation"}</p>
+        </div>
       </button>
 
       <div className="discovery-card__meta">
-        <p>{product.name}</p>
-        <button aria-label={`More options for ${product.name}`} className="discovery-card__more" type="button">
-          <MoreHorizRoundedIcon fontSize="small" />
-        </button>
-      </div>
-
-      <div className="discovery-card__actions">
-        <AppButton className="button button--inline" onClick={() => onViewDetails(product.slug)} small tone="inline">
-          Details
-        </AppButton>
+        <p>{product.name || product.tagline || product.description}</p>
         <AppButton className="button button--solid button--small" onClick={() => onAddToCart(product)} small>
           Add
         </AppButton>
@@ -151,9 +145,31 @@ function DiscoveryCard({ product, onAddToCart, onViewDetails }) {
 }
 
 
+function DiscoveryCardSkeleton() {
+  return (
+    <article aria-hidden="true" className="discovery-card discovery-card--skeleton">
+      <div className="discovery-card__image discovery-card__image--skeleton" />
+      <div className="discovery-card__meta discovery-card__meta--skeleton">
+        <span className="skeleton-line skeleton-line--title" />
+        <span className="skeleton-line skeleton-line--button" />
+      </div>
+    </article>
+  );
+}
+
+
 function HomePage() {
   const navigate = useNavigate();
   const { addItem, itemCount } = useCart();
+  const [isFocused, setIsFocused] = useState(false);
+  const [query, setQuery] = useState("");
+  const liveQuery = useMemo(() => {
+    const trimmed = query.trim();
+    return trimmed.length >= 2 ? trimmed : "";
+  }, [query]);
+  const { items, status } = useProductSearch(liveQuery);
+  const suggestionItems = items.slice(0, 5);
+  const showSuggestions = isFocused && liveQuery && (status === "loading" || status === "results" || status === "empty");
   const {
     hero,
     promotions,
@@ -164,29 +180,57 @@ function HomePage() {
     error,
     loadMore,
   } = useHomepage();
+  
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    setQuery(params.get("q") ?? "");
+  }, [location.pathname, location.search]);
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) {
+      navigate("/search");
+      return;
+    }
+    navigate(`/search?q=${encodeURIComponent(trimmedQuery)}`);
+  }
+
+  function handleSuggestionSelect(slug) {
+    setIsFocused(false);
+    navigate(`/products/${slug}`);
+  }
+
+
   const [notice, setNotice] = useState("");
-  const [searchQuery, setSearchQuery] = useState("");
   const [profileAnchor, setProfileAnchor] = useState(null);
   const sentinelRef = useRef(null);
+  const loadMoreLockRef = useRef(false);
   const { cartPreviewClassName, isCartPreviewVisible, showCartPreview } = useTransientCartPreview();
 
   useEffect(() => {
-    if (!hasMore || !sentinelRef.current) {
+    if (!hasMore || !sentinelRef.current || isLoading || isLoadingMore) {
       return undefined;
     }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          loadMore();
+        const isVisible = entries.some((entry) => entry.isIntersecting);
+        if (!isVisible || loadMoreLockRef.current) {
+          return;
         }
+
+        loadMoreLockRef.current = true;
+        Promise.resolve(loadMore()).finally(() => {
+          loadMoreLockRef.current = false;
+        });
       },
       { rootMargin: "180px" }
     );
 
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
-  }, [hasMore, loadMore, sections.length]);
+  }, [hasMore, isLoading, isLoadingMore, loadMore, sections.length]);
 
   useTimedNotice(notice, setNotice);
 
@@ -205,11 +249,6 @@ function HomePage() {
     navigate(`/products/${slug}`);
   }
 
-  function handleSearchSubmit(event) {
-    event.preventDefault();
-    const trimmedQuery = searchQuery.trim();
-    navigate(trimmedQuery ? `/search?q=${encodeURIComponent(trimmedQuery)}` : "/search");
-  }
 
   const navItems = useMemo(
     () => [
@@ -244,6 +283,8 @@ function HomePage() {
   );
 
   const hasInitialContent = Boolean(hero);
+  const initialSkeletons = useMemo(() => Array.from({ length: 6 }, (_, index) => `initial-${index}`), []);
+  const loadingMoreSkeletons = useMemo(() => Array.from({ length: 3 }, (_, index) => `more-${index}`), []);
 
   return (
     <div className="page-shell">
@@ -265,19 +306,53 @@ function HomePage() {
 
         <main className="discovery-main" id="shop">
           <header className="discovery-topbar">
-            <form className="discovery-search" onSubmit={handleSearchSubmit} role="search">
+            <form className="discovery-search" onSubmit={handleSubmit} role="search">
               <SearchRoundedIcon fontSize="small" />
               <input
-                aria-label="Pesquisar"
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Pesquisar"
+                aria-label="Search products"
+                aria-expanded={showSuggestions}
+                aria-haspopup="listbox"
+                className="header-search__input"
+                name="q"
+                onBlur={() => window.setTimeout(() => setIsFocused(false), 120)}
+                onChange={(event) => setQuery(event.target.value)}
+                onFocus={() => setIsFocused(true)}
+                placeholder="Search cakes, desserts, collections..."
                 type="search"
-                value={searchQuery}
+                value={query}
               />
+              {showSuggestions ? (
+                <div className="header-search__results" role="listbox">
+                  {status === "loading" ? <p className="header-search__status">Searching...</p> : null}
+                  {status === "empty" ? <p className="header-search__status">No matching products yet.</p> : null}
+                  {status === "results" ? (
+                    <ul className="header-search__list">
+                      {suggestionItems.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            className="header-search__result"
+                            onClick={() => handleSuggestionSelect(item.slug)}
+                            onMouseDown={(event) => event.preventDefault()}
+                            type="button"
+                          >
+                            <img alt="" aria-hidden="true" src={selectProductImageVariant(item.image_variants, "header-thumb", item.image_url)} />
+                            <span>
+                              <strong>{item.name}</strong>
+                              <small>
+                                {item.collection} · {item.price_label}
+                              </small>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}              
             </form>
 
             <div className="discovery-profile">
-              <button
+              {/* <button
                 aria-controls={profileAnchor ? "profile-menu" : undefined}
                 aria-expanded={profileAnchor ? "true" : undefined}
                 aria-haspopup="true"
@@ -287,7 +362,7 @@ function HomePage() {
               >
                 <Avatar sx={{ width: 34, height: 34 }}>A</Avatar>
                 <span>Profile</span>
-              </button>
+              </button> */}
 
               <Menu
                 anchorEl={profileAnchor}
@@ -330,19 +405,40 @@ function HomePage() {
                 <div className="discovery-section-label" id={section.id} key={section.id}>
                   <h3>{section.title}</h3>
                   <p>{section.description}</p>
+                  <div className="discovery-masonry">
+                    {section.products.map((product) => (
+                      <DiscoveryCard
+                        key={`primary-${product.id}`}
+                        onAddToCart={handleAddToCart}
+                        onViewDetails={handleViewDetails}
+                        product={product}
+                      />
+                    ))}
+
+                    {isLoading && !sections.length
+                      ? initialSkeletons.map((skeletonKey) => <DiscoveryCardSkeleton key={skeletonKey} />)
+                      : null}
+
+                    {isLoadingMore
+                      ? loadingMoreSkeletons.map((skeletonKey) => <DiscoveryCardSkeleton key={skeletonKey} />)
+                      : null}
+                  </div>                  
                 </div>
               ))}
 
-              <div className="discovery-masonry">
-                {primaryProducts.map((product) => (
-                  <DiscoveryCard
-                    key={`primary-${product.id}`}
-                    onAddToCart={handleAddToCart}
-                    onViewDetails={handleViewDetails}
-                    product={product}
-                  />
-                ))}
-              </div>
+              {isLoading && !sections.length ? (
+                <div className="discovery-section-label" aria-hidden="true">
+                  <h3>Loading products</h3>
+                  <p>Preparing the next batch of cards...</p>
+                  <div className="discovery-masonry">
+                    {initialSkeletons.map((skeletonKey) => (
+                      <DiscoveryCardSkeleton key={`fallback-${skeletonKey}`} />
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+
             </div>
 
             <aside className="discovery-column discovery-column--extended">
@@ -355,6 +451,14 @@ function HomePage() {
                     product={product}
                   />
                 ))}
+
+                {isLoading && !extendedProducts.length
+                  ? initialSkeletons.slice(0, 3).map((skeletonKey) => <DiscoveryCardSkeleton key={`extended-${skeletonKey}`} />)
+                  : null}
+
+                {isLoadingMore
+                  ? loadingMoreSkeletons.slice(0, 1).map((skeletonKey) => <DiscoveryCardSkeleton key={`extended-more-${skeletonKey}`} />)
+                  : null}
               </div>
             </aside>
           </section>
