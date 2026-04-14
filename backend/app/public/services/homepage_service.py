@@ -9,6 +9,7 @@ from ..repositories.product_repository import (
     get_featured_product,
     get_hero_product,
     get_product_image_variant_map,
+    list_paginated_products,
     list_active_promotions,
     list_best_selling_products,
     list_featured_products,
@@ -32,6 +33,7 @@ def build_homepage_payload(connection: sqlite3.Connection, page: int, page_size:
     featured_ids = {row["id"] for row in featured_products}
 
     more_products = list_products_excluding_ids(connection, best_seller_ids | featured_ids, limit=page_size * 2)
+    _, has_more, next_page = list_paginated_products(connection, page, page_size)
 
     return HomepagePayload(
         brand_name="Amami Chocolate Factory",
@@ -82,6 +84,6 @@ def build_homepage_payload(connection: sqlite3.Connection, page: int, page_size:
                 "products": [to_product_card(connection, product) for product in more_products],
             },
         ],
-        next_page=None,
-        has_more=False,
+        next_page=next_page,
+        has_more=has_more,
     )

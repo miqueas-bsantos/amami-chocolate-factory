@@ -60,7 +60,11 @@ def test_homepage_payload_contains_sections_and_featured_product():
     ]
     assert all(section["title"] != "Afternoon Indulgence" for section in data["sections"])
     assert data["sections"][0]["products"][0]["image_variants"]["fallback_url"]
-    assert data["has_more"] is False
+    assert isinstance(data["has_more"], bool)
+    if data["has_more"]:
+        assert data["next_page"] == 2
+    else:
+        assert data["next_page"] is None
 
 
 def test_products_endpoint_paginates_results():
